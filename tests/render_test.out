@@ -1,0 +1,65 @@
+-- values
+text: [x &amp; y] [lit&lt;]
+booleans: true false
+integers: 255 -42 18446744073709551615 7 9
+floats: 0.25 1.5
+options: [some] []
+enum: Red
+nested field: a&lt;1&gt; x2
+field of an absent option: [] [b]
+map: 5
+trusted html in text: <p><b>bold</b></p>
+string literal: <p title="a&#39;b">&lt;i&gt; {{</p>
+the data itself: <p>just &lt;text&gt;</p>
+a number as the data: <a href="/n/12">12</a>
+comment: ab
+-- if
+true and false: Y
+else: E
+else if: 3
+else if, last else: 4
+not: not
+truth of text, numbers, lists, options, records: tsiorh
+zero and empty text are false: 2 none 
+==: red 255
+!=: red
+not ==: not green
+== on an absent option: ne
+-- for
+list: <li>a&lt;1&gt;</li><li>b</li>
+loop variables: 1F 2L 
+else of an empty list: nothing
+nested: [1,2][3]
+item shadows a field: a&lt;1&gt; b x &amp; y
+outer fields inside a loop: x &amp; y:2 x &amp; y:0 
+over the data itself: a;&lt;b&gt;;
+over an absent option: none
+-- include, with, recursion
+tree: <ul><li>root<ul><li>a<ul><li>a1 &lt;x&gt;</li></ul></li><li>b</li></ul></li></ul>
+tree checks: ok
+endless include: ERROR a:1:2: includes are nested more than 64 deep (a template that includes itself without end?)
+include starts from its own data: (a&lt;1&gt;)[x &amp; y](b)[x &amp; y]
+-- layouts
+base: <title>Site</title><body><p>default</p><hr></body>
+section: <title>Site</title><body><h1>x &amp; y</h1><p>section</p><hr></body>
+page: <title>x &amp; y</title><body><h1>x &amp; y</h1><p>a&lt;1&gt;</p><hr></body>
+unknown block: p:1:21: the layout `base` has no block named `b`
+content outside blocks: p:1:1: a template that extends a layout can only hold blocks: move the other content into a {% block %}
+extends itself: b:1:1: `b` extends itself through `a`
+two extends: b:1:18: {% extends %} must be the first thing in a template, once
+same name twice: a: two templates have this name
+no name: a template needs a name
+error in the second template: b:2:9: a value in an unquoted attribute value cannot be made safe: put the attribute value in quotes
+block override that opens a script: p:1:42: a template tag in a <script> element: template tags are not read there. Move the script or style to a file of its own
+-- data that does not fit
+missing field: ERROR 2:3: the data has no field `nope` here
+missing nested field: ERROR 1:1: the data has no field `nope` here
+field of text: ERROR 1:1: `len` is read from something that is not a record
+printing a list: ERROR 1:1: a list cannot be printed (use {% for %})
+printing a record: ERROR 1:1: a record cannot be printed: print one of its fields
+for over text: ERROR 1:1: {% for %} needs a list
+trusted html in an attribute: ERROR 1:11: trusted HTML can only be printed in text, not in an attribute
+missing field in a condition: ERROR 1:1: the data has no field `nope` here
+comparing a list: ne
+-- hand-built values
+record: a &lt;b&gt; 3 [x][][true][2.5] <hr>

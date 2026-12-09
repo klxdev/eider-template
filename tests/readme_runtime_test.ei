@@ -1,0 +1,49 @@
+import template
+
+@[derive(TemplateData)]
+type Article = { title: String, author: String, body: template.TrustedHtml }
+
+fn show(r: Result[String, template.Error]) uses io {
+    match r {
+        Ok(html) => print(html)
+        Err(e) => print(template.error_text(e))
+    }
+}
+
+fn main() uses io {
+    // A set parsed at run time: a layout, a page that fills its blocks, a partial.
+    let sources = List[
+        template.source("layout", r#"<title>{% block title %}Blog{% end %}</title><main>{% block main %}{% end %}</main>"#),
+        template.source("article", r#"{% extends "layout" %}{% block title %}{{ title }}{% end %}{% block main %}<h1>{{ title }}</h1>{% include "byline" %}{{ body }}{% end %}"#),
+        template.source("byline", r#"<p class="by">by <a href="/authors/{{ author }}">{{ author }}</a></p>"#),
+    ]
+    let set = match template.compile(sources) {
+        Ok(s) => s
+        Err(e) => {
+            print(template.error_text(e))
+            return
+        }
+    }
+    // The same check `comptime` can do, at start-up.
+    match template.check_named[Article](set, "article") {
+        Ok(_) => print("article fits Article")
+        Err(e) => print(template.error_text(e))
+    }
+    // `body` was made by a Markdown renderer the program trusts; everything else is escaped.
+    let body = template.trusted_html(String.from("<p>Hello, <em>world</em>.</p>"))
+    show(set.render("article", Article(String.from("Tea & <cake>"), String.from("Ada L/1"), body)))
+
+    // A template is refused when a value would land where no escaping is known to be safe.
+    match template.parse(String.from("<p>Hi</p>\n<script>var user = \"{{{{ name }}}}\";</script>")) {
+        Ok(_) => print("parsed")
+        Err(e) => print(template.error_text(e))
+    }
+
+    // Data without a type: a Value built by hand. It cannot be checked before it exists.
+    let t = template.parse(String.from(r#"<b>{{ name }}</b>: {% for n in scores %}{{ n }} {% end %}"#)).unwrap()
+    let data = template.Record(List[
+        template.Field(String.from("name"), template.Text(String.from("<Ada>"))),
+        template.Field(String.from("scores"), template.Items(List[template.Int(3), template.Int(5)])),
+    ])
+    show(t.render(data))
+}

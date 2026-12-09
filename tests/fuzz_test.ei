@@ -1,0 +1,114 @@
+// The parser and the renderer on 4000 templates put together from fragments by a fixed
+// pseudo-random sequence: neither may trap, whatever the text. A template that parses is
+// rendered with hostile values, and the output is searched for two strings that only a
+// value written unescaped could produce (`<script>alert`, `' onmouseover='alert`).
+// (That search is a smoke test; tests/xss_test.ei checks each place exactly.) Also: deep
+// nesting, and a template that includes itself to the limit inside nested tags.
+
+import template
+
+@[derive(TemplateData)]
+type D = { a: String, b: String, xs: List[String], on: bool }
+
+fn next(inout seed: u64) -> u64 {
+    seed = (seed *% 6364136223846793005) +% 1442695040888963407
+    seed >> 33
+}
+
+fn contains(s: String, needle: str) -> bool {
+    let n = needle.len()
+    if s.len() < n { return false }
+    for i in 0..s.len() - n + 1 {
+        let mut ok = true
+        for j in 0..n {
+            if s.byte(i + j) != needle.byte(j) { ok = false }
+        }
+        if ok { return true }
+    }
+    false
+}
+
+fn main() uses io {
+    let parts = [
+        "{{{{ a }}}}", "{{{{ b }}}}", "{{{{ x }}}}", "{{{{ . }}}}", "{{{{ \"s\" }}}}", "{{% if on %}}", "{{% if not a %}}", "{{% else %}}", "{{% else if b == \"x\" %}}", "{{% end %}}",
+        "{{% for x in xs %}}", "{{% include \"main\" %}}", "{{% block k %}}", "{{# c #}}", "{{{{", "{{%", "}}}}", "%}}", "{{% end", "{{{{ a",
+        "<p>", "</p>", "<a href=\"", "<a href='", "<img src=", "<div class=\"c ", "\"", "'", ">", "<", "/", "=", " ", "\n", "text ", "é",
+        "<script>", "</script>", "<style>", "</style>", "<!--", "-->", "<title>", "</title>", "<textarea>", "</textarea>", " onclick=\"", " title=\"",
+        " data-x='", "<input ", "checked", " value=", "/x/", "?q=", "https://h/", "javascript:", "<b", "</", "<!DOCTYPE html>", "&amp;", "<svg>", "<meta http-equiv=\"r\" content=\"", "<meta name=\"d\" content=\"",
+    ]
+    let nparts: u64 = 63
+    let hostile = D(String.from("\"><script>alert(1)</script>"), String.from("' onmouseover='alert(1)"), List[String.from("</title><script>x"), String.from("javascript:alert(1)")], true)
+    let mut seed: u64 = 20261209
+    let mut parsed: usize = 0
+    let mut refused: usize = 0
+    let mut rendered: usize = 0
+    let mut render_errors: usize = 0
+    let mut suspicious: usize = 0
+    for round in 0..4000 {
+        let mut src = String.from("")
+        let len = 1 + next(inout seed) % 12
+        for k in 0..len {
+            let i = (next(inout seed) % nparts) as usize
+            src.push_str(parts[i])
+        }
+        match template.parse(src.copy()) {
+            Ok(t) => {
+                parsed += 1
+                match t.render(hostile) {
+                    Ok(out) => {
+                        rendered += 1
+                        // the template's own `<script>` fragments never survive next to a value
+                        // (values are refused there), so a `<script` followed by `alert` came
+                        // from a value
+                        if contains(out, "<script>alert") || contains(out, "' onmouseover='alert") {
+                            suspicious += 1
+                            print("SUSPICIOUS template: {src}")
+                            print("SUSPICIOUS output: {out}")
+                        }
+                    }
+                    Err(_) => { render_errors += 1 }
+                }
+            }
+            Err(e) => {
+                refused += 1
+                if e.line == 0 { print("an error without a place: {src}") }
+            }
+        }
+    }
+    print("{parsed} parsed, {refused} refused")
+    print("{rendered} rendered, {render_errors} render errors, {suspicious} suspicious")
+
+    // nesting: 64 levels parse, 65 do not
+    let mut deep = String.from("")
+    for i in 0..64 { deep.push_str("{{% if on %}}<b>") }
+    deep.push_str("{{{{ a }}}}")
+    for i in 0..64 { deep.push_str("</b>{{% end %}}") }
+    match template.parse(deep.copy()) {
+        Ok(t) => {
+            let out = t.render(hostile).unwrap()
+            print("64 levels: {out.len()} bytes")
+        }
+        Err(e) => print(template.error_text(e))
+    }
+    let mut deeper = String.from("{{% if on %}}")
+    deeper.append(deep)
+    deeper.push_str("{{% end %}}")
+    match template.parse(deeper) {
+        Ok(_) => print("65 levels parsed")
+        Err(e) => print(template.error_text(e))
+    }
+    // the include limit, reached inside nested tags
+    let mut rec = String.from("")
+    for i in 0..60 { rec.push_str("{{% if on %}}") }
+    rec.push_str("x{{% include \"main\" %}}")
+    for i in 0..60 { rec.push_str("{{% end %}}") }
+    match template.parse(rec) {
+        Ok(t) => {
+            match t.render(hostile) {
+                Ok(out) => print("rendered {out.len()} bytes")
+                Err(e) => print(template.error_text(e))
+            }
+        }
+        Err(e) => print(template.error_text(e))
+    }
+}

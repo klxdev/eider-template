@@ -1,0 +1,856 @@
+text 1: safe <p>&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 2: safe <p>&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 3: safe <p>&lt;img src=x onerror=alert(1)&gt;</p>
+text 4: safe <p>&lt;svg/onload=alert(1)&gt;</p>
+text 5: safe <p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 6: safe <p>&#39;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 7: safe <p>&#34; onmouseover=&#34;alert(1)</p>
+text 8: safe <p>&#39; onmouseover=&#39;alert(1)</p>
+text 9: safe <p>&#34; autofocus onfocus=alert(1) x=&#34;</p>
+text 10: safe <p>&#96;onmouseover=alert(1)</p>
+text 11: safe <p>x onmouseover=alert(1)</p>
+text 12: safe <p>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 13: safe <p>&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 14: safe <p>&lt;/TEXTAREA &gt;&lt;img src=x onerror=alert(1)&gt;</p>
+text 15: safe <p>--&gt;&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 16: safe <p>]]&gt;&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 17: safe <p>&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;</p>
+text 18: safe <p>&amp;#60;script&amp;#62;</p>
+text 19: safe <p>&amp;quot; onmouseover=&amp;quot;alert(1)</p>
+text 20: safe <p>javascript:alert(1)</p>
+text 21: safe <p>JaVaScRiPt:alert(1)</p>
+text 22: safe <p> javascript:alert(1)</p>
+text 23: safe <p>javascript&amp;colon;alert(1)</p>
+text 24: safe <p>javascript&amp;#58;alert(1)</p>
+text 25: safe <p>&amp;#106;avascript:alert(1)</p>
+text 26: safe <p>javascript://example.com/%0Aalert(1)</p>
+text 27: safe <p>data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;</p>
+text 28: safe <p>data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==</p>
+text 29: safe <p>vbscript:msgbox(1)</p>
+text 30: safe <p>file:///etc/passwd</p>
+text 31: safe <p>blob:https://example.com/1</p>
+text 32: safe <p>//evil.example/x</p>
+text 33: safe <p>\\evil.example\x</p>
+text 34: safe <p>/\evil.example</p>
+text 35: safe <p>https://example.com/a?b=1&amp;c=&lt;2&gt;#&#34;frag&#34;</p>
+text 36: safe <p>http://example.com/ a b</p>
+text 37: safe <p>mailto:a@example.com?subject=&lt;hi&gt;</p>
+text 38: safe <p>tel:+1-555-0100</p>
+text 39: safe <p>/path/to?x=1&amp;y=&#39;2&#39;</p>
+text 40: safe <p>page.html</p>
+text 41: safe <p>?next=javascript:alert(1)</p>
+text 42: safe <p>#&#34;onclick=&#34;alert(1)</p>
+text 43: safe <p>x:y</p>
+text 44: safe <p>:javascript:alert(1)</p>
+text 45: safe <p>{{ v }}{% if v %}</p>
+text 46: safe <p>../../etc/passwd</p>
+text 47: safe <p>a/b?c=d&amp;e=f#g</p>
+text 48: safe <p>%22%3E%3Cscript%3E</p>
+text 49: safe <p>ünïcödé &lt;b&gt;</p>
+text 50: safe <p>java	script:alert(1)</p>
+text 51: safe <p>java
+script:alert(1)</p>
+text 52: safe <p>javascript:alert(1)</p>
+text 53: safe <p>	javascript:alert(1)</p>
+text 54: safe <p>
+javascript:alert(1)</p>
+text 55: safe <p>javascript:alert(1)</p>
+text 56: safe <p>javascript:alert(1)</p>
+text 57: safe <p>javascript:alert(1)</p>
+text 58: safe <p> javascript:alert(1)</p>
+text 59: safe <p>line one
+line two	tab</p>
+text 60: safe <p></p>
+title 1: safe <title>&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 2: safe <title>&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 3: safe <title>&lt;img src=x onerror=alert(1)&gt;</title>
+title 4: safe <title>&lt;svg/onload=alert(1)&gt;</title>
+title 5: safe <title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 6: safe <title>&#39;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 7: safe <title>&#34; onmouseover=&#34;alert(1)</title>
+title 8: safe <title>&#39; onmouseover=&#39;alert(1)</title>
+title 9: safe <title>&#34; autofocus onfocus=alert(1) x=&#34;</title>
+title 10: safe <title>&#96;onmouseover=alert(1)</title>
+title 11: safe <title>x onmouseover=alert(1)</title>
+title 12: safe <title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 13: safe <title>&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 14: safe <title>&lt;/TEXTAREA &gt;&lt;img src=x onerror=alert(1)&gt;</title>
+title 15: safe <title>--&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 16: safe <title>]]&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 17: safe <title>&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;</title>
+title 18: safe <title>&amp;#60;script&amp;#62;</title>
+title 19: safe <title>&amp;quot; onmouseover=&amp;quot;alert(1)</title>
+title 20: safe <title>javascript:alert(1)</title>
+title 21: safe <title>JaVaScRiPt:alert(1)</title>
+title 22: safe <title> javascript:alert(1)</title>
+title 23: safe <title>javascript&amp;colon;alert(1)</title>
+title 24: safe <title>javascript&amp;#58;alert(1)</title>
+title 25: safe <title>&amp;#106;avascript:alert(1)</title>
+title 26: safe <title>javascript://example.com/%0Aalert(1)</title>
+title 27: safe <title>data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;</title>
+title 28: safe <title>data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==</title>
+title 29: safe <title>vbscript:msgbox(1)</title>
+title 30: safe <title>file:///etc/passwd</title>
+title 31: safe <title>blob:https://example.com/1</title>
+title 32: safe <title>//evil.example/x</title>
+title 33: safe <title>\\evil.example\x</title>
+title 34: safe <title>/\evil.example</title>
+title 35: safe <title>https://example.com/a?b=1&amp;c=&lt;2&gt;#&#34;frag&#34;</title>
+title 36: safe <title>http://example.com/ a b</title>
+title 37: safe <title>mailto:a@example.com?subject=&lt;hi&gt;</title>
+title 38: safe <title>tel:+1-555-0100</title>
+title 39: safe <title>/path/to?x=1&amp;y=&#39;2&#39;</title>
+title 40: safe <title>page.html</title>
+title 41: safe <title>?next=javascript:alert(1)</title>
+title 42: safe <title>#&#34;onclick=&#34;alert(1)</title>
+title 43: safe <title>x:y</title>
+title 44: safe <title>:javascript:alert(1)</title>
+title 45: safe <title>{{ v }}{% if v %}</title>
+title 46: safe <title>../../etc/passwd</title>
+title 47: safe <title>a/b?c=d&amp;e=f#g</title>
+title 48: safe <title>%22%3E%3Cscript%3E</title>
+title 49: safe <title>ünïcödé &lt;b&gt;</title>
+title 50: safe <title>java	script:alert(1)</title>
+title 51: safe <title>java
+script:alert(1)</title>
+title 52: safe <title>javascript:alert(1)</title>
+title 53: safe <title>	javascript:alert(1)</title>
+title 54: safe <title>
+javascript:alert(1)</title>
+title 55: safe <title>javascript:alert(1)</title>
+title 56: safe <title>javascript:alert(1)</title>
+title 57: safe <title>javascript:alert(1)</title>
+title 58: safe <title> javascript:alert(1)</title>
+title 59: safe <title>line one
+line two	tab</title>
+title 60: safe <title></title>
+textarea 1: safe <textarea>&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 2: safe <textarea>&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 3: safe <textarea>&lt;img src=x onerror=alert(1)&gt;</textarea>
+textarea 4: safe <textarea>&lt;svg/onload=alert(1)&gt;</textarea>
+textarea 5: safe <textarea>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 6: safe <textarea>&#39;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 7: safe <textarea>&#34; onmouseover=&#34;alert(1)</textarea>
+textarea 8: safe <textarea>&#39; onmouseover=&#39;alert(1)</textarea>
+textarea 9: safe <textarea>&#34; autofocus onfocus=alert(1) x=&#34;</textarea>
+textarea 10: safe <textarea>&#96;onmouseover=alert(1)</textarea>
+textarea 11: safe <textarea>x onmouseover=alert(1)</textarea>
+textarea 12: safe <textarea>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 13: safe <textarea>&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 14: safe <textarea>&lt;/TEXTAREA &gt;&lt;img src=x onerror=alert(1)&gt;</textarea>
+textarea 15: safe <textarea>--&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 16: safe <textarea>]]&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 17: safe <textarea>&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;</textarea>
+textarea 18: safe <textarea>&amp;#60;script&amp;#62;</textarea>
+textarea 19: safe <textarea>&amp;quot; onmouseover=&amp;quot;alert(1)</textarea>
+textarea 20: safe <textarea>javascript:alert(1)</textarea>
+textarea 21: safe <textarea>JaVaScRiPt:alert(1)</textarea>
+textarea 22: safe <textarea> javascript:alert(1)</textarea>
+textarea 23: safe <textarea>javascript&amp;colon;alert(1)</textarea>
+textarea 24: safe <textarea>javascript&amp;#58;alert(1)</textarea>
+textarea 25: safe <textarea>&amp;#106;avascript:alert(1)</textarea>
+textarea 26: safe <textarea>javascript://example.com/%0Aalert(1)</textarea>
+textarea 27: safe <textarea>data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;</textarea>
+textarea 28: safe <textarea>data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==</textarea>
+textarea 29: safe <textarea>vbscript:msgbox(1)</textarea>
+textarea 30: safe <textarea>file:///etc/passwd</textarea>
+textarea 31: safe <textarea>blob:https://example.com/1</textarea>
+textarea 32: safe <textarea>//evil.example/x</textarea>
+textarea 33: safe <textarea>\\evil.example\x</textarea>
+textarea 34: safe <textarea>/\evil.example</textarea>
+textarea 35: safe <textarea>https://example.com/a?b=1&amp;c=&lt;2&gt;#&#34;frag&#34;</textarea>
+textarea 36: safe <textarea>http://example.com/ a b</textarea>
+textarea 37: safe <textarea>mailto:a@example.com?subject=&lt;hi&gt;</textarea>
+textarea 38: safe <textarea>tel:+1-555-0100</textarea>
+textarea 39: safe <textarea>/path/to?x=1&amp;y=&#39;2&#39;</textarea>
+textarea 40: safe <textarea>page.html</textarea>
+textarea 41: safe <textarea>?next=javascript:alert(1)</textarea>
+textarea 42: safe <textarea>#&#34;onclick=&#34;alert(1)</textarea>
+textarea 43: safe <textarea>x:y</textarea>
+textarea 44: safe <textarea>:javascript:alert(1)</textarea>
+textarea 45: safe <textarea>{{ v }}{% if v %}</textarea>
+textarea 46: safe <textarea>../../etc/passwd</textarea>
+textarea 47: safe <textarea>a/b?c=d&amp;e=f#g</textarea>
+textarea 48: safe <textarea>%22%3E%3Cscript%3E</textarea>
+textarea 49: safe <textarea>ünïcödé &lt;b&gt;</textarea>
+textarea 50: safe <textarea>java	script:alert(1)</textarea>
+textarea 51: safe <textarea>java
+script:alert(1)</textarea>
+textarea 52: safe <textarea>javascript:alert(1)</textarea>
+textarea 53: safe <textarea>	javascript:alert(1)</textarea>
+textarea 54: safe <textarea>
+javascript:alert(1)</textarea>
+textarea 55: safe <textarea>javascript:alert(1)</textarea>
+textarea 56: safe <textarea>javascript:alert(1)</textarea>
+textarea 57: safe <textarea>javascript:alert(1)</textarea>
+textarea 58: safe <textarea> javascript:alert(1)</textarea>
+textarea 59: safe <textarea>line one
+line two	tab</textarea>
+textarea 60: safe <textarea></textarea>
+attr-dq 1: safe <p title="&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 2: safe <p title="&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 3: safe <p title="&lt;img src=x onerror=alert(1)&gt;">x</p>
+attr-dq 4: safe <p title="&lt;svg/onload=alert(1)&gt;">x</p>
+attr-dq 5: safe <p title="&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 6: safe <p title="&#39;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 7: safe <p title="&#34; onmouseover=&#34;alert(1)">x</p>
+attr-dq 8: safe <p title="&#39; onmouseover=&#39;alert(1)">x</p>
+attr-dq 9: safe <p title="&#34; autofocus onfocus=alert(1) x=&#34;">x</p>
+attr-dq 10: safe <p title="&#96;onmouseover=alert(1)">x</p>
+attr-dq 11: safe <p title="x onmouseover=alert(1)">x</p>
+attr-dq 12: safe <p title="&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 13: safe <p title="&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 14: safe <p title="&lt;/TEXTAREA &gt;&lt;img src=x onerror=alert(1)&gt;">x</p>
+attr-dq 15: safe <p title="--&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 16: safe <p title="]]&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 17: safe <p title="&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;">x</p>
+attr-dq 18: safe <p title="&amp;#60;script&amp;#62;">x</p>
+attr-dq 19: safe <p title="&amp;quot; onmouseover=&amp;quot;alert(1)">x</p>
+attr-dq 20: safe <p title="javascript:alert(1)">x</p>
+attr-dq 21: safe <p title="JaVaScRiPt:alert(1)">x</p>
+attr-dq 22: safe <p title=" javascript:alert(1)">x</p>
+attr-dq 23: safe <p title="javascript&amp;colon;alert(1)">x</p>
+attr-dq 24: safe <p title="javascript&amp;#58;alert(1)">x</p>
+attr-dq 25: safe <p title="&amp;#106;avascript:alert(1)">x</p>
+attr-dq 26: safe <p title="javascript://example.com/%0Aalert(1)">x</p>
+attr-dq 27: safe <p title="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;">x</p>
+attr-dq 28: safe <p title="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">x</p>
+attr-dq 29: safe <p title="vbscript:msgbox(1)">x</p>
+attr-dq 30: safe <p title="file:///etc/passwd">x</p>
+attr-dq 31: safe <p title="blob:https://example.com/1">x</p>
+attr-dq 32: safe <p title="//evil.example/x">x</p>
+attr-dq 33: safe <p title="\\evil.example\x">x</p>
+attr-dq 34: safe <p title="/\evil.example">x</p>
+attr-dq 35: safe <p title="https://example.com/a?b=1&amp;c=&lt;2&gt;#&#34;frag&#34;">x</p>
+attr-dq 36: safe <p title="http://example.com/ a b">x</p>
+attr-dq 37: safe <p title="mailto:a@example.com?subject=&lt;hi&gt;">x</p>
+attr-dq 38: safe <p title="tel:+1-555-0100">x</p>
+attr-dq 39: safe <p title="/path/to?x=1&amp;y=&#39;2&#39;">x</p>
+attr-dq 40: safe <p title="page.html">x</p>
+attr-dq 41: safe <p title="?next=javascript:alert(1)">x</p>
+attr-dq 42: safe <p title="#&#34;onclick=&#34;alert(1)">x</p>
+attr-dq 43: safe <p title="x:y">x</p>
+attr-dq 44: safe <p title=":javascript:alert(1)">x</p>
+attr-dq 45: safe <p title="{{ v }}{% if v %}">x</p>
+attr-dq 46: safe <p title="../../etc/passwd">x</p>
+attr-dq 47: safe <p title="a/b?c=d&amp;e=f#g">x</p>
+attr-dq 48: safe <p title="%22%3E%3Cscript%3E">x</p>
+attr-dq 49: safe <p title="ünïcödé &lt;b&gt;">x</p>
+attr-dq 50: safe <p title="java	script:alert(1)">x</p>
+attr-dq 51: safe <p title="java
+script:alert(1)">x</p>
+attr-dq 52: safe <p title="javascript:alert(1)">x</p>
+attr-dq 53: safe <p title="	javascript:alert(1)">x</p>
+attr-dq 54: safe <p title="
+javascript:alert(1)">x</p>
+attr-dq 55: safe <p title="javascript:alert(1)">x</p>
+attr-dq 56: safe <p title="javascript:alert(1)">x</p>
+attr-dq 57: safe <p title="javascript:alert(1)">x</p>
+attr-dq 58: safe <p title=" javascript:alert(1)">x</p>
+attr-dq 59: safe <p title="line one
+line two	tab">x</p>
+attr-dq 60: safe <p title="">x</p>
+attr-sq 1: safe <p title='&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 2: safe <p title='&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 3: safe <p title='&lt;img src=x onerror=alert(1)&gt;'>x</p>
+attr-sq 4: safe <p title='&lt;svg/onload=alert(1)&gt;'>x</p>
+attr-sq 5: safe <p title='&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 6: safe <p title='&#39;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 7: safe <p title='&#34; onmouseover=&#34;alert(1)'>x</p>
+attr-sq 8: safe <p title='&#39; onmouseover=&#39;alert(1)'>x</p>
+attr-sq 9: safe <p title='&#34; autofocus onfocus=alert(1) x=&#34;'>x</p>
+attr-sq 10: safe <p title='&#96;onmouseover=alert(1)'>x</p>
+attr-sq 11: safe <p title='x onmouseover=alert(1)'>x</p>
+attr-sq 12: safe <p title='&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 13: safe <p title='&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 14: safe <p title='&lt;/TEXTAREA &gt;&lt;img src=x onerror=alert(1)&gt;'>x</p>
+attr-sq 15: safe <p title='--&gt;&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 16: safe <p title=']]&gt;&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 17: safe <p title='&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;'>x</p>
+attr-sq 18: safe <p title='&amp;#60;script&amp;#62;'>x</p>
+attr-sq 19: safe <p title='&amp;quot; onmouseover=&amp;quot;alert(1)'>x</p>
+attr-sq 20: safe <p title='javascript:alert(1)'>x</p>
+attr-sq 21: safe <p title='JaVaScRiPt:alert(1)'>x</p>
+attr-sq 22: safe <p title=' javascript:alert(1)'>x</p>
+attr-sq 23: safe <p title='javascript&amp;colon;alert(1)'>x</p>
+attr-sq 24: safe <p title='javascript&amp;#58;alert(1)'>x</p>
+attr-sq 25: safe <p title='&amp;#106;avascript:alert(1)'>x</p>
+attr-sq 26: safe <p title='javascript://example.com/%0Aalert(1)'>x</p>
+attr-sq 27: safe <p title='data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;'>x</p>
+attr-sq 28: safe <p title='data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='>x</p>
+attr-sq 29: safe <p title='vbscript:msgbox(1)'>x</p>
+attr-sq 30: safe <p title='file:///etc/passwd'>x</p>
+attr-sq 31: safe <p title='blob:https://example.com/1'>x</p>
+attr-sq 32: safe <p title='//evil.example/x'>x</p>
+attr-sq 33: safe <p title='\\evil.example\x'>x</p>
+attr-sq 34: safe <p title='/\evil.example'>x</p>
+attr-sq 35: safe <p title='https://example.com/a?b=1&amp;c=&lt;2&gt;#&#34;frag&#34;'>x</p>
+attr-sq 36: safe <p title='http://example.com/ a b'>x</p>
+attr-sq 37: safe <p title='mailto:a@example.com?subject=&lt;hi&gt;'>x</p>
+attr-sq 38: safe <p title='tel:+1-555-0100'>x</p>
+attr-sq 39: safe <p title='/path/to?x=1&amp;y=&#39;2&#39;'>x</p>
+attr-sq 40: safe <p title='page.html'>x</p>
+attr-sq 41: safe <p title='?next=javascript:alert(1)'>x</p>
+attr-sq 42: safe <p title='#&#34;onclick=&#34;alert(1)'>x</p>
+attr-sq 43: safe <p title='x:y'>x</p>
+attr-sq 44: safe <p title=':javascript:alert(1)'>x</p>
+attr-sq 45: safe <p title='{{ v }}{% if v %}'>x</p>
+attr-sq 46: safe <p title='../../etc/passwd'>x</p>
+attr-sq 47: safe <p title='a/b?c=d&amp;e=f#g'>x</p>
+attr-sq 48: safe <p title='%22%3E%3Cscript%3E'>x</p>
+attr-sq 49: safe <p title='ünïcödé &lt;b&gt;'>x</p>
+attr-sq 50: safe <p title='java	script:alert(1)'>x</p>
+attr-sq 51: safe <p title='java
+script:alert(1)'>x</p>
+attr-sq 52: safe <p title='javascript:alert(1)'>x</p>
+attr-sq 53: safe <p title='	javascript:alert(1)'>x</p>
+attr-sq 54: safe <p title='
+javascript:alert(1)'>x</p>
+attr-sq 55: safe <p title='javascript:alert(1)'>x</p>
+attr-sq 56: safe <p title='javascript:alert(1)'>x</p>
+attr-sq 57: safe <p title='javascript:alert(1)'>x</p>
+attr-sq 58: safe <p title=' javascript:alert(1)'>x</p>
+attr-sq 59: safe <p title='line one
+line two	tab'>x</p>
+attr-sq 60: safe <p title=''>x</p>
+href 1: safe <a href="%3Cscript%3Ealert(1)%3C/script%3E">x</a>
+href 2: safe <a href="%3C/p%3E%3Cscript%3Ealert(1)%3C/script%3E">x</a>
+href 3: safe <a href="%3Cimg%20src=x%20onerror=alert(1)%3E">x</a>
+href 4: safe <a href="%3Csvg/onload=alert(1)%3E">x</a>
+href 5: safe <a href="%22%3E%3Cscript%3Ealert(1)%3C/script%3E">x</a>
+href 6: safe <a href="&#39;%3E%3Cscript%3Ealert(1)%3C/script%3E">x</a>
+href 7: safe <a href="%22%20onmouseover=%22alert(1)">x</a>
+href 8: safe <a href="&#39;%20onmouseover=&#39;alert(1)">x</a>
+href 9: safe <a href="%22%20autofocus%20onfocus=alert(1)%20x=%22">x</a>
+href 10: safe <a href="%60onmouseover=alert(1)">x</a>
+href 11: safe <a href="x%20onmouseover=alert(1)">x</a>
+href 12: safe <a href="%3C/title%3E%3Cscript%3Ealert(1)%3C/script%3E">x</a>
+href 13: safe <a href="%3C/textarea%3E%3Cscript%3Ealert(1)%3C/script%3E">x</a>
+href 14: safe <a href="%3C/TEXTAREA%20%3E%3Cimg%20src=x%20onerror=alert(1)%3E">x</a>
+href 15: safe <a href="--%3E%3Cscript%3Ealert(1)%3C/script%3E">x</a>
+href 16: safe <a href="]]%3E%3Cscript%3Ealert(1)%3C/script%3E">x</a>
+href 17: safe <a href="&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;">x</a>
+href 18: safe <a href="&amp;#60;script&amp;#62;">x</a>
+href 19: safe <a href="&amp;quot;%20onmouseover=&amp;quot;alert(1)">x</a>
+href 20: safe <a href="#unsafe-url">x</a>
+href 21: safe <a href="#unsafe-url">x</a>
+href 22: safe <a href="#unsafe-url">x</a>
+href 23: safe <a href="javascript&amp;colon;alert(1)">x</a>
+href 24: safe <a href="javascript&amp;#58;alert(1)">x</a>
+href 25: safe <a href="&amp;#106;avascript:alert(1)">x</a>
+href 26: safe <a href="#unsafe-url">x</a>
+href 27: safe <a href="#unsafe-url">x</a>
+href 28: safe <a href="#unsafe-url">x</a>
+href 29: safe <a href="#unsafe-url">x</a>
+href 30: safe <a href="#unsafe-url">x</a>
+href 31: safe <a href="#unsafe-url">x</a>
+href 32: safe <a href="//evil.example/x">x</a>
+href 33: safe <a href="%5C%5Cevil.example%5Cx">x</a>
+href 34: safe <a href="/%5Cevil.example">x</a>
+href 35: safe <a href="https://example.com/a?b=1&amp;c=%3C2%3E#%22frag%22">x</a>
+href 36: safe <a href="http://example.com/%20a%20b">x</a>
+href 37: safe <a href="mailto:a@example.com?subject=%3Chi%3E">x</a>
+href 38: safe <a href="tel:+1-555-0100">x</a>
+href 39: safe <a href="/path/to?x=1&amp;y=&#39;2&#39;">x</a>
+href 40: safe <a href="page.html">x</a>
+href 41: safe <a href="?next=javascript:alert(1)">x</a>
+href 42: safe <a href="#%22onclick=%22alert(1)">x</a>
+href 43: safe <a href="#unsafe-url">x</a>
+href 44: safe <a href="#unsafe-url">x</a>
+href 45: safe <a href="%7B%7B%20v%20%7D%7D%7B%%20if%20v%20%%7D">x</a>
+href 46: safe <a href="../../etc/passwd">x</a>
+href 47: safe <a href="a/b?c=d&amp;e=f#g">x</a>
+href 48: safe <a href="%22%3E%3Cscript%3E">x</a>
+href 49: safe <a href="%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E">x</a>
+href 50: safe <a href="#unsafe-url">x</a>
+href 51: safe <a href="#unsafe-url">x</a>
+href 52: safe <a href="#unsafe-url">x</a>
+href 53: safe <a href="#unsafe-url">x</a>
+href 54: safe <a href="#unsafe-url">x</a>
+href 55: safe <a href="#unsafe-url">x</a>
+href 56: safe <a href="#unsafe-url">x</a>
+href 57: safe <a href="#unsafe-url">x</a>
+href 58: safe <a href="#unsafe-url">x</a>
+href 59: safe <a href="#unsafe-url">x</a>
+href 60: safe <a href="">x</a>
+href-sq 1: safe <a href='%3Cscript%3Ealert(1)%3C/script%3E'>x</a>
+href-sq 2: safe <a href='%3C/p%3E%3Cscript%3Ealert(1)%3C/script%3E'>x</a>
+href-sq 3: safe <a href='%3Cimg%20src=x%20onerror=alert(1)%3E'>x</a>
+href-sq 4: safe <a href='%3Csvg/onload=alert(1)%3E'>x</a>
+href-sq 5: safe <a href='%22%3E%3Cscript%3Ealert(1)%3C/script%3E'>x</a>
+href-sq 6: safe <a href='&#39;%3E%3Cscript%3Ealert(1)%3C/script%3E'>x</a>
+href-sq 7: safe <a href='%22%20onmouseover=%22alert(1)'>x</a>
+href-sq 8: safe <a href='&#39;%20onmouseover=&#39;alert(1)'>x</a>
+href-sq 9: safe <a href='%22%20autofocus%20onfocus=alert(1)%20x=%22'>x</a>
+href-sq 10: safe <a href='%60onmouseover=alert(1)'>x</a>
+href-sq 11: safe <a href='x%20onmouseover=alert(1)'>x</a>
+href-sq 12: safe <a href='%3C/title%3E%3Cscript%3Ealert(1)%3C/script%3E'>x</a>
+href-sq 13: safe <a href='%3C/textarea%3E%3Cscript%3Ealert(1)%3C/script%3E'>x</a>
+href-sq 14: safe <a href='%3C/TEXTAREA%20%3E%3Cimg%20src=x%20onerror=alert(1)%3E'>x</a>
+href-sq 15: safe <a href='--%3E%3Cscript%3Ealert(1)%3C/script%3E'>x</a>
+href-sq 16: safe <a href=']]%3E%3Cscript%3Ealert(1)%3C/script%3E'>x</a>
+href-sq 17: safe <a href='&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;'>x</a>
+href-sq 18: safe <a href='&amp;#60;script&amp;#62;'>x</a>
+href-sq 19: safe <a href='&amp;quot;%20onmouseover=&amp;quot;alert(1)'>x</a>
+href-sq 20: safe <a href='#unsafe-url'>x</a>
+href-sq 21: safe <a href='#unsafe-url'>x</a>
+href-sq 22: safe <a href='#unsafe-url'>x</a>
+href-sq 23: safe <a href='javascript&amp;colon;alert(1)'>x</a>
+href-sq 24: safe <a href='javascript&amp;#58;alert(1)'>x</a>
+href-sq 25: safe <a href='&amp;#106;avascript:alert(1)'>x</a>
+href-sq 26: safe <a href='#unsafe-url'>x</a>
+href-sq 27: safe <a href='#unsafe-url'>x</a>
+href-sq 28: safe <a href='#unsafe-url'>x</a>
+href-sq 29: safe <a href='#unsafe-url'>x</a>
+href-sq 30: safe <a href='#unsafe-url'>x</a>
+href-sq 31: safe <a href='#unsafe-url'>x</a>
+href-sq 32: safe <a href='//evil.example/x'>x</a>
+href-sq 33: safe <a href='%5C%5Cevil.example%5Cx'>x</a>
+href-sq 34: safe <a href='/%5Cevil.example'>x</a>
+href-sq 35: safe <a href='https://example.com/a?b=1&amp;c=%3C2%3E#%22frag%22'>x</a>
+href-sq 36: safe <a href='http://example.com/%20a%20b'>x</a>
+href-sq 37: safe <a href='mailto:a@example.com?subject=%3Chi%3E'>x</a>
+href-sq 38: safe <a href='tel:+1-555-0100'>x</a>
+href-sq 39: safe <a href='/path/to?x=1&amp;y=&#39;2&#39;'>x</a>
+href-sq 40: safe <a href='page.html'>x</a>
+href-sq 41: safe <a href='?next=javascript:alert(1)'>x</a>
+href-sq 42: safe <a href='#%22onclick=%22alert(1)'>x</a>
+href-sq 43: safe <a href='#unsafe-url'>x</a>
+href-sq 44: safe <a href='#unsafe-url'>x</a>
+href-sq 45: safe <a href='%7B%7B%20v%20%7D%7D%7B%%20if%20v%20%%7D'>x</a>
+href-sq 46: safe <a href='../../etc/passwd'>x</a>
+href-sq 47: safe <a href='a/b?c=d&amp;e=f#g'>x</a>
+href-sq 48: safe <a href='%22%3E%3Cscript%3E'>x</a>
+href-sq 49: safe <a href='%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E'>x</a>
+href-sq 50: safe <a href='#unsafe-url'>x</a>
+href-sq 51: safe <a href='#unsafe-url'>x</a>
+href-sq 52: safe <a href='#unsafe-url'>x</a>
+href-sq 53: safe <a href='#unsafe-url'>x</a>
+href-sq 54: safe <a href='#unsafe-url'>x</a>
+href-sq 55: safe <a href='#unsafe-url'>x</a>
+href-sq 56: safe <a href='#unsafe-url'>x</a>
+href-sq 57: safe <a href='#unsafe-url'>x</a>
+href-sq 58: safe <a href='#unsafe-url'>x</a>
+href-sq 59: safe <a href='#unsafe-url'>x</a>
+href-sq 60: safe <a href=''>x</a>
+img-src 1: safe <img src="%3Cscript%3Ealert(1)%3C/script%3E" alt="">
+img-src 2: safe <img src="%3C/p%3E%3Cscript%3Ealert(1)%3C/script%3E" alt="">
+img-src 3: safe <img src="%3Cimg%20src=x%20onerror=alert(1)%3E" alt="">
+img-src 4: safe <img src="%3Csvg/onload=alert(1)%3E" alt="">
+img-src 5: safe <img src="%22%3E%3Cscript%3Ealert(1)%3C/script%3E" alt="">
+img-src 6: safe <img src="&#39;%3E%3Cscript%3Ealert(1)%3C/script%3E" alt="">
+img-src 7: safe <img src="%22%20onmouseover=%22alert(1)" alt="">
+img-src 8: safe <img src="&#39;%20onmouseover=&#39;alert(1)" alt="">
+img-src 9: safe <img src="%22%20autofocus%20onfocus=alert(1)%20x=%22" alt="">
+img-src 10: safe <img src="%60onmouseover=alert(1)" alt="">
+img-src 11: safe <img src="x%20onmouseover=alert(1)" alt="">
+img-src 12: safe <img src="%3C/title%3E%3Cscript%3Ealert(1)%3C/script%3E" alt="">
+img-src 13: safe <img src="%3C/textarea%3E%3Cscript%3Ealert(1)%3C/script%3E" alt="">
+img-src 14: safe <img src="%3C/TEXTAREA%20%3E%3Cimg%20src=x%20onerror=alert(1)%3E" alt="">
+img-src 15: safe <img src="--%3E%3Cscript%3Ealert(1)%3C/script%3E" alt="">
+img-src 16: safe <img src="]]%3E%3Cscript%3Ealert(1)%3C/script%3E" alt="">
+img-src 17: safe <img src="&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;" alt="">
+img-src 18: safe <img src="&amp;#60;script&amp;#62;" alt="">
+img-src 19: safe <img src="&amp;quot;%20onmouseover=&amp;quot;alert(1)" alt="">
+img-src 20: safe <img src="#unsafe-url" alt="">
+img-src 21: safe <img src="#unsafe-url" alt="">
+img-src 22: safe <img src="#unsafe-url" alt="">
+img-src 23: safe <img src="javascript&amp;colon;alert(1)" alt="">
+img-src 24: safe <img src="javascript&amp;#58;alert(1)" alt="">
+img-src 25: safe <img src="&amp;#106;avascript:alert(1)" alt="">
+img-src 26: safe <img src="#unsafe-url" alt="">
+img-src 27: safe <img src="#unsafe-url" alt="">
+img-src 28: safe <img src="#unsafe-url" alt="">
+img-src 29: safe <img src="#unsafe-url" alt="">
+img-src 30: safe <img src="#unsafe-url" alt="">
+img-src 31: safe <img src="#unsafe-url" alt="">
+img-src 32: safe <img src="//evil.example/x" alt="">
+img-src 33: safe <img src="%5C%5Cevil.example%5Cx" alt="">
+img-src 34: safe <img src="/%5Cevil.example" alt="">
+img-src 35: safe <img src="https://example.com/a?b=1&amp;c=%3C2%3E#%22frag%22" alt="">
+img-src 36: safe <img src="http://example.com/%20a%20b" alt="">
+img-src 37: safe <img src="mailto:a@example.com?subject=%3Chi%3E" alt="">
+img-src 38: safe <img src="tel:+1-555-0100" alt="">
+img-src 39: safe <img src="/path/to?x=1&amp;y=&#39;2&#39;" alt="">
+img-src 40: safe <img src="page.html" alt="">
+img-src 41: safe <img src="?next=javascript:alert(1)" alt="">
+img-src 42: safe <img src="#%22onclick=%22alert(1)" alt="">
+img-src 43: safe <img src="#unsafe-url" alt="">
+img-src 44: safe <img src="#unsafe-url" alt="">
+img-src 45: safe <img src="%7B%7B%20v%20%7D%7D%7B%%20if%20v%20%%7D" alt="">
+img-src 46: safe <img src="../../etc/passwd" alt="">
+img-src 47: safe <img src="a/b?c=d&amp;e=f#g" alt="">
+img-src 48: safe <img src="%22%3E%3Cscript%3E" alt="">
+img-src 49: safe <img src="%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E" alt="">
+img-src 50: safe <img src="#unsafe-url" alt="">
+img-src 51: safe <img src="#unsafe-url" alt="">
+img-src 52: safe <img src="#unsafe-url" alt="">
+img-src 53: safe <img src="#unsafe-url" alt="">
+img-src 54: safe <img src="#unsafe-url" alt="">
+img-src 55: safe <img src="#unsafe-url" alt="">
+img-src 56: safe <img src="#unsafe-url" alt="">
+img-src 57: safe <img src="#unsafe-url" alt="">
+img-src 58: safe <img src="#unsafe-url" alt="">
+img-src 59: safe <img src="#unsafe-url" alt="">
+img-src 60: safe <img src="" alt="">
+action 1: safe <form action="%3Cscript%3Ealert(1)%3C/script%3E"></form>
+action 2: safe <form action="%3C/p%3E%3Cscript%3Ealert(1)%3C/script%3E"></form>
+action 3: safe <form action="%3Cimg%20src=x%20onerror=alert(1)%3E"></form>
+action 4: safe <form action="%3Csvg/onload=alert(1)%3E"></form>
+action 5: safe <form action="%22%3E%3Cscript%3Ealert(1)%3C/script%3E"></form>
+action 6: safe <form action="&#39;%3E%3Cscript%3Ealert(1)%3C/script%3E"></form>
+action 7: safe <form action="%22%20onmouseover=%22alert(1)"></form>
+action 8: safe <form action="&#39;%20onmouseover=&#39;alert(1)"></form>
+action 9: safe <form action="%22%20autofocus%20onfocus=alert(1)%20x=%22"></form>
+action 10: safe <form action="%60onmouseover=alert(1)"></form>
+action 11: safe <form action="x%20onmouseover=alert(1)"></form>
+action 12: safe <form action="%3C/title%3E%3Cscript%3Ealert(1)%3C/script%3E"></form>
+action 13: safe <form action="%3C/textarea%3E%3Cscript%3Ealert(1)%3C/script%3E"></form>
+action 14: safe <form action="%3C/TEXTAREA%20%3E%3Cimg%20src=x%20onerror=alert(1)%3E"></form>
+action 15: safe <form action="--%3E%3Cscript%3Ealert(1)%3C/script%3E"></form>
+action 16: safe <form action="]]%3E%3Cscript%3Ealert(1)%3C/script%3E"></form>
+action 17: safe <form action="&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;"></form>
+action 18: safe <form action="&amp;#60;script&amp;#62;"></form>
+action 19: safe <form action="&amp;quot;%20onmouseover=&amp;quot;alert(1)"></form>
+action 20: safe <form action="#unsafe-url"></form>
+action 21: safe <form action="#unsafe-url"></form>
+action 22: safe <form action="#unsafe-url"></form>
+action 23: safe <form action="javascript&amp;colon;alert(1)"></form>
+action 24: safe <form action="javascript&amp;#58;alert(1)"></form>
+action 25: safe <form action="&amp;#106;avascript:alert(1)"></form>
+action 26: safe <form action="#unsafe-url"></form>
+action 27: safe <form action="#unsafe-url"></form>
+action 28: safe <form action="#unsafe-url"></form>
+action 29: safe <form action="#unsafe-url"></form>
+action 30: safe <form action="#unsafe-url"></form>
+action 31: safe <form action="#unsafe-url"></form>
+action 32: safe <form action="//evil.example/x"></form>
+action 33: safe <form action="%5C%5Cevil.example%5Cx"></form>
+action 34: safe <form action="/%5Cevil.example"></form>
+action 35: safe <form action="https://example.com/a?b=1&amp;c=%3C2%3E#%22frag%22"></form>
+action 36: safe <form action="http://example.com/%20a%20b"></form>
+action 37: safe <form action="mailto:a@example.com?subject=%3Chi%3E"></form>
+action 38: safe <form action="tel:+1-555-0100"></form>
+action 39: safe <form action="/path/to?x=1&amp;y=&#39;2&#39;"></form>
+action 40: safe <form action="page.html"></form>
+action 41: safe <form action="?next=javascript:alert(1)"></form>
+action 42: safe <form action="#%22onclick=%22alert(1)"></form>
+action 43: safe <form action="#unsafe-url"></form>
+action 44: safe <form action="#unsafe-url"></form>
+action 45: safe <form action="%7B%7B%20v%20%7D%7D%7B%%20if%20v%20%%7D"></form>
+action 46: safe <form action="../../etc/passwd"></form>
+action 47: safe <form action="a/b?c=d&amp;e=f#g"></form>
+action 48: safe <form action="%22%3E%3Cscript%3E"></form>
+action 49: safe <form action="%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E"></form>
+action 50: safe <form action="#unsafe-url"></form>
+action 51: safe <form action="#unsafe-url"></form>
+action 52: safe <form action="#unsafe-url"></form>
+action 53: safe <form action="#unsafe-url"></form>
+action 54: safe <form action="#unsafe-url"></form>
+action 55: safe <form action="#unsafe-url"></form>
+action 56: safe <form action="#unsafe-url"></form>
+action 57: safe <form action="#unsafe-url"></form>
+action 58: safe <form action="#unsafe-url"></form>
+action 59: safe <form action="#unsafe-url"></form>
+action 60: safe <form action=""></form>
+href-then-path 1: safe <a href="%3Cscript%3Ealert(1)%3C/script%3E/edit">x</a>
+href-then-path 2: safe <a href="%3C/p%3E%3Cscript%3Ealert(1)%3C/script%3E/edit">x</a>
+href-then-path 3: safe <a href="%3Cimg%20src=x%20onerror=alert(1)%3E/edit">x</a>
+href-then-path 4: safe <a href="%3Csvg/onload=alert(1)%3E/edit">x</a>
+href-then-path 5: safe <a href="%22%3E%3Cscript%3Ealert(1)%3C/script%3E/edit">x</a>
+href-then-path 6: safe <a href="&#39;%3E%3Cscript%3Ealert(1)%3C/script%3E/edit">x</a>
+href-then-path 7: safe <a href="%22%20onmouseover=%22alert(1)/edit">x</a>
+href-then-path 8: safe <a href="&#39;%20onmouseover=&#39;alert(1)/edit">x</a>
+href-then-path 9: safe <a href="%22%20autofocus%20onfocus=alert(1)%20x=%22/edit">x</a>
+href-then-path 10: safe <a href="%60onmouseover=alert(1)/edit">x</a>
+href-then-path 11: safe <a href="x%20onmouseover=alert(1)/edit">x</a>
+href-then-path 12: safe <a href="%3C/title%3E%3Cscript%3Ealert(1)%3C/script%3E/edit">x</a>
+href-then-path 13: safe <a href="%3C/textarea%3E%3Cscript%3Ealert(1)%3C/script%3E/edit">x</a>
+href-then-path 14: safe <a href="%3C/TEXTAREA%20%3E%3Cimg%20src=x%20onerror=alert(1)%3E/edit">x</a>
+href-then-path 15: safe <a href="--%3E%3Cscript%3Ealert(1)%3C/script%3E/edit">x</a>
+href-then-path 16: safe <a href="]]%3E%3Cscript%3Ealert(1)%3C/script%3E/edit">x</a>
+href-then-path 17: safe <a href="&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;/edit">x</a>
+href-then-path 18: safe <a href="&amp;#60;script&amp;#62;/edit">x</a>
+href-then-path 19: safe <a href="&amp;quot;%20onmouseover=&amp;quot;alert(1)/edit">x</a>
+href-then-path 20: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 21: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 22: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 23: safe <a href="javascript&amp;colon;alert(1)/edit">x</a>
+href-then-path 24: safe <a href="javascript&amp;#58;alert(1)/edit">x</a>
+href-then-path 25: safe <a href="&amp;#106;avascript:alert(1)/edit">x</a>
+href-then-path 26: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 27: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 28: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 29: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 30: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 31: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 32: safe <a href="//evil.example/x/edit">x</a>
+href-then-path 33: safe <a href="%5C%5Cevil.example%5Cx/edit">x</a>
+href-then-path 34: safe <a href="/%5Cevil.example/edit">x</a>
+href-then-path 35: safe <a href="https://example.com/a?b=1&amp;c=%3C2%3E#%22frag%22/edit">x</a>
+href-then-path 36: safe <a href="http://example.com/%20a%20b/edit">x</a>
+href-then-path 37: safe <a href="mailto:a@example.com?subject=%3Chi%3E/edit">x</a>
+href-then-path 38: safe <a href="tel:+1-555-0100/edit">x</a>
+href-then-path 39: safe <a href="/path/to?x=1&amp;y=&#39;2&#39;/edit">x</a>
+href-then-path 40: safe <a href="page.html/edit">x</a>
+href-then-path 41: safe <a href="?next=javascript:alert(1)/edit">x</a>
+href-then-path 42: safe <a href="#%22onclick=%22alert(1)/edit">x</a>
+href-then-path 43: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 44: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 45: safe <a href="%7B%7B%20v%20%7D%7D%7B%%20if%20v%20%%7D/edit">x</a>
+href-then-path 46: safe <a href="../../etc/passwd/edit">x</a>
+href-then-path 47: safe <a href="a/b?c=d&amp;e=f#g/edit">x</a>
+href-then-path 48: safe <a href="%22%3E%3Cscript%3E/edit">x</a>
+href-then-path 49: safe <a href="%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E/edit">x</a>
+href-then-path 50: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 51: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 52: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 53: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 54: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 55: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 56: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 57: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 58: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 59: safe <a href="#unsafe-url/edit">x</a>
+href-then-path 60: safe <a href="/edit">x</a>
+url-path 1: safe <a href="/u/%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 2: safe <a href="/u/%3C%2Fp%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 3: safe <a href="/u/%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E">x</a>
+url-path 4: safe <a href="/u/%3Csvg%2Fonload%3Dalert%281%29%3E">x</a>
+url-path 5: safe <a href="/u/%22%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 6: safe <a href="/u/%27%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 7: safe <a href="/u/%22%20onmouseover%3D%22alert%281%29">x</a>
+url-path 8: safe <a href="/u/%27%20onmouseover%3D%27alert%281%29">x</a>
+url-path 9: safe <a href="/u/%22%20autofocus%20onfocus%3Dalert%281%29%20x%3D%22">x</a>
+url-path 10: safe <a href="/u/%60onmouseover%3Dalert%281%29">x</a>
+url-path 11: safe <a href="/u/x%20onmouseover%3Dalert%281%29">x</a>
+url-path 12: safe <a href="/u/%3C%2Ftitle%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 13: safe <a href="/u/%3C%2Ftextarea%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 14: safe <a href="/u/%3C%2FTEXTAREA%20%3E%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E">x</a>
+url-path 15: safe <a href="/u/--%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 16: safe <a href="/u/%5D%5D%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 17: safe <a href="/u/%26lt%3Bscript%26gt%3Balert%281%29%26lt%3B%2Fscript%26gt%3B">x</a>
+url-path 18: safe <a href="/u/%26%2360%3Bscript%26%2362%3B">x</a>
+url-path 19: safe <a href="/u/%26quot%3B%20onmouseover%3D%26quot%3Balert%281%29">x</a>
+url-path 20: safe <a href="/u/javascript%3Aalert%281%29">x</a>
+url-path 21: safe <a href="/u/JaVaScRiPt%3Aalert%281%29">x</a>
+url-path 22: safe <a href="/u/%20javascript%3Aalert%281%29">x</a>
+url-path 23: safe <a href="/u/javascript%26colon%3Balert%281%29">x</a>
+url-path 24: safe <a href="/u/javascript%26%2358%3Balert%281%29">x</a>
+url-path 25: safe <a href="/u/%26%23106%3Bavascript%3Aalert%281%29">x</a>
+url-path 26: safe <a href="/u/javascript%3A%2F%2Fexample.com%2F%250Aalert%281%29">x</a>
+url-path 27: safe <a href="/u/data%3Atext%2Fhtml%2C%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-path 28: safe <a href="/u/data%3Atext%2Fhtml%3Bbase64%2CPHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg%3D%3D">x</a>
+url-path 29: safe <a href="/u/vbscript%3Amsgbox%281%29">x</a>
+url-path 30: safe <a href="/u/file%3A%2F%2F%2Fetc%2Fpasswd">x</a>
+url-path 31: safe <a href="/u/blob%3Ahttps%3A%2F%2Fexample.com%2F1">x</a>
+url-path 32: safe <a href="/u/%2F%2Fevil.example%2Fx">x</a>
+url-path 33: safe <a href="/u/%5C%5Cevil.example%5Cx">x</a>
+url-path 34: safe <a href="/u/%2F%5Cevil.example">x</a>
+url-path 35: safe <a href="/u/https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%26c%3D%3C2%3E%23%22frag%22">x</a>
+url-path 36: safe <a href="/u/http%3A%2F%2Fexample.com%2F%20a%20b">x</a>
+url-path 37: safe <a href="/u/mailto%3Aa%40example.com%3Fsubject%3D%3Chi%3E">x</a>
+url-path 38: safe <a href="/u/tel%3A%2B1-555-0100">x</a>
+url-path 39: safe <a href="/u/%2Fpath%2Fto%3Fx%3D1%26y%3D%272%27">x</a>
+url-path 40: safe <a href="/u/page.html">x</a>
+url-path 41: safe <a href="/u/%3Fnext%3Djavascript%3Aalert%281%29">x</a>
+url-path 42: safe <a href="/u/%23%22onclick%3D%22alert%281%29">x</a>
+url-path 43: safe <a href="/u/x%3Ay">x</a>
+url-path 44: safe <a href="/u/%3Ajavascript%3Aalert%281%29">x</a>
+url-path 45: safe <a href="/u/%7B%7B%20v%20%7D%7D%7B%25%20if%20v%20%25%7D">x</a>
+url-path 46: safe <a href="/u/..%2F..%2Fetc%2Fpasswd">x</a>
+url-path 47: safe <a href="/u/a%2Fb%3Fc%3Dd%26e%3Df%23g">x</a>
+url-path 48: safe <a href="/u/%2522%253E%253Cscript%253E">x</a>
+url-path 49: safe <a href="/u/%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E">x</a>
+url-path 50: safe <a href="/u/java%09script%3Aalert%281%29">x</a>
+url-path 51: safe <a href="/u/java%0Ascript%3Aalert%281%29">x</a>
+url-path 52: safe <a href="/u/java%0Dscript%3Aalert%281%29">x</a>
+url-path 53: safe <a href="/u/%09javascript%3Aalert%281%29">x</a>
+url-path 54: safe <a href="/u/%0Ajavascript%3Aalert%281%29">x</a>
+url-path 55: safe <a href="/u/%01javascript%3Aalert%281%29">x</a>
+url-path 56: safe <a href="/u/%1Fjavascript%3Aalert%281%29">x</a>
+url-path 57: safe <a href="/u/javascript%0B%3Aalert%281%29">x</a>
+url-path 58: safe <a href="/u/%C2%A0javascript%3Aalert%281%29">x</a>
+url-path 59: safe <a href="/u/line%20one%0Aline%20two%09tab">x</a>
+url-path 60: safe <a href="/u/">x</a>
+url-query 1: safe <a href="/s?q=%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 2: safe <a href="/s?q=%3C%2Fp%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 3: safe <a href="/s?q=%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E">x</a>
+url-query 4: safe <a href="/s?q=%3Csvg%2Fonload%3Dalert%281%29%3E">x</a>
+url-query 5: safe <a href="/s?q=%22%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 6: safe <a href="/s?q=%27%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 7: safe <a href="/s?q=%22%20onmouseover%3D%22alert%281%29">x</a>
+url-query 8: safe <a href="/s?q=%27%20onmouseover%3D%27alert%281%29">x</a>
+url-query 9: safe <a href="/s?q=%22%20autofocus%20onfocus%3Dalert%281%29%20x%3D%22">x</a>
+url-query 10: safe <a href="/s?q=%60onmouseover%3Dalert%281%29">x</a>
+url-query 11: safe <a href="/s?q=x%20onmouseover%3Dalert%281%29">x</a>
+url-query 12: safe <a href="/s?q=%3C%2Ftitle%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 13: safe <a href="/s?q=%3C%2Ftextarea%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 14: safe <a href="/s?q=%3C%2FTEXTAREA%20%3E%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E">x</a>
+url-query 15: safe <a href="/s?q=--%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 16: safe <a href="/s?q=%5D%5D%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 17: safe <a href="/s?q=%26lt%3Bscript%26gt%3Balert%281%29%26lt%3B%2Fscript%26gt%3B">x</a>
+url-query 18: safe <a href="/s?q=%26%2360%3Bscript%26%2362%3B">x</a>
+url-query 19: safe <a href="/s?q=%26quot%3B%20onmouseover%3D%26quot%3Balert%281%29">x</a>
+url-query 20: safe <a href="/s?q=javascript%3Aalert%281%29">x</a>
+url-query 21: safe <a href="/s?q=JaVaScRiPt%3Aalert%281%29">x</a>
+url-query 22: safe <a href="/s?q=%20javascript%3Aalert%281%29">x</a>
+url-query 23: safe <a href="/s?q=javascript%26colon%3Balert%281%29">x</a>
+url-query 24: safe <a href="/s?q=javascript%26%2358%3Balert%281%29">x</a>
+url-query 25: safe <a href="/s?q=%26%23106%3Bavascript%3Aalert%281%29">x</a>
+url-query 26: safe <a href="/s?q=javascript%3A%2F%2Fexample.com%2F%250Aalert%281%29">x</a>
+url-query 27: safe <a href="/s?q=data%3Atext%2Fhtml%2C%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+url-query 28: safe <a href="/s?q=data%3Atext%2Fhtml%3Bbase64%2CPHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg%3D%3D">x</a>
+url-query 29: safe <a href="/s?q=vbscript%3Amsgbox%281%29">x</a>
+url-query 30: safe <a href="/s?q=file%3A%2F%2F%2Fetc%2Fpasswd">x</a>
+url-query 31: safe <a href="/s?q=blob%3Ahttps%3A%2F%2Fexample.com%2F1">x</a>
+url-query 32: safe <a href="/s?q=%2F%2Fevil.example%2Fx">x</a>
+url-query 33: safe <a href="/s?q=%5C%5Cevil.example%5Cx">x</a>
+url-query 34: safe <a href="/s?q=%2F%5Cevil.example">x</a>
+url-query 35: safe <a href="/s?q=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%26c%3D%3C2%3E%23%22frag%22">x</a>
+url-query 36: safe <a href="/s?q=http%3A%2F%2Fexample.com%2F%20a%20b">x</a>
+url-query 37: safe <a href="/s?q=mailto%3Aa%40example.com%3Fsubject%3D%3Chi%3E">x</a>
+url-query 38: safe <a href="/s?q=tel%3A%2B1-555-0100">x</a>
+url-query 39: safe <a href="/s?q=%2Fpath%2Fto%3Fx%3D1%26y%3D%272%27">x</a>
+url-query 40: safe <a href="/s?q=page.html">x</a>
+url-query 41: safe <a href="/s?q=%3Fnext%3Djavascript%3Aalert%281%29">x</a>
+url-query 42: safe <a href="/s?q=%23%22onclick%3D%22alert%281%29">x</a>
+url-query 43: safe <a href="/s?q=x%3Ay">x</a>
+url-query 44: safe <a href="/s?q=%3Ajavascript%3Aalert%281%29">x</a>
+url-query 45: safe <a href="/s?q=%7B%7B%20v%20%7D%7D%7B%25%20if%20v%20%25%7D">x</a>
+url-query 46: safe <a href="/s?q=..%2F..%2Fetc%2Fpasswd">x</a>
+url-query 47: safe <a href="/s?q=a%2Fb%3Fc%3Dd%26e%3Df%23g">x</a>
+url-query 48: safe <a href="/s?q=%2522%253E%253Cscript%253E">x</a>
+url-query 49: safe <a href="/s?q=%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E">x</a>
+url-query 50: safe <a href="/s?q=java%09script%3Aalert%281%29">x</a>
+url-query 51: safe <a href="/s?q=java%0Ascript%3Aalert%281%29">x</a>
+url-query 52: safe <a href="/s?q=java%0Dscript%3Aalert%281%29">x</a>
+url-query 53: safe <a href="/s?q=%09javascript%3Aalert%281%29">x</a>
+url-query 54: safe <a href="/s?q=%0Ajavascript%3Aalert%281%29">x</a>
+url-query 55: safe <a href="/s?q=%01javascript%3Aalert%281%29">x</a>
+url-query 56: safe <a href="/s?q=%1Fjavascript%3Aalert%281%29">x</a>
+url-query 57: safe <a href="/s?q=javascript%0B%3Aalert%281%29">x</a>
+url-query 58: safe <a href="/s?q=%C2%A0javascript%3Aalert%281%29">x</a>
+url-query 59: safe <a href="/s?q=line%20one%0Aline%20two%09tab">x</a>
+url-query 60: safe <a href="/s?q=">x</a>
+script-src 1: safe <script src="/js/%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 2: safe <script src="/js/%3C%2Fp%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 3: safe <script src="/js/%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E"></script>
+script-src 4: safe <script src="/js/%3Csvg%2Fonload%3Dalert%281%29%3E"></script>
+script-src 5: safe <script src="/js/%22%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 6: safe <script src="/js/%27%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 7: safe <script src="/js/%22%20onmouseover%3D%22alert%281%29"></script>
+script-src 8: safe <script src="/js/%27%20onmouseover%3D%27alert%281%29"></script>
+script-src 9: safe <script src="/js/%22%20autofocus%20onfocus%3Dalert%281%29%20x%3D%22"></script>
+script-src 10: safe <script src="/js/%60onmouseover%3Dalert%281%29"></script>
+script-src 11: safe <script src="/js/x%20onmouseover%3Dalert%281%29"></script>
+script-src 12: safe <script src="/js/%3C%2Ftitle%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 13: safe <script src="/js/%3C%2Ftextarea%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 14: safe <script src="/js/%3C%2FTEXTAREA%20%3E%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E"></script>
+script-src 15: safe <script src="/js/--%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 16: safe <script src="/js/%5D%5D%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 17: safe <script src="/js/%26lt%3Bscript%26gt%3Balert%281%29%26lt%3B%2Fscript%26gt%3B"></script>
+script-src 18: safe <script src="/js/%26%2360%3Bscript%26%2362%3B"></script>
+script-src 19: safe <script src="/js/%26quot%3B%20onmouseover%3D%26quot%3Balert%281%29"></script>
+script-src 20: safe <script src="/js/javascript%3Aalert%281%29"></script>
+script-src 21: safe <script src="/js/JaVaScRiPt%3Aalert%281%29"></script>
+script-src 22: safe <script src="/js/%20javascript%3Aalert%281%29"></script>
+script-src 23: safe <script src="/js/javascript%26colon%3Balert%281%29"></script>
+script-src 24: safe <script src="/js/javascript%26%2358%3Balert%281%29"></script>
+script-src 25: safe <script src="/js/%26%23106%3Bavascript%3Aalert%281%29"></script>
+script-src 26: safe <script src="/js/javascript%3A%2F%2Fexample.com%2F%250Aalert%281%29"></script>
+script-src 27: safe <script src="/js/data%3Atext%2Fhtml%2C%3Cscript%3Ealert%281%29%3C%2Fscript%3E"></script>
+script-src 28: safe <script src="/js/data%3Atext%2Fhtml%3Bbase64%2CPHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg%3D%3D"></script>
+script-src 29: safe <script src="/js/vbscript%3Amsgbox%281%29"></script>
+script-src 30: safe <script src="/js/file%3A%2F%2F%2Fetc%2Fpasswd"></script>
+script-src 31: safe <script src="/js/blob%3Ahttps%3A%2F%2Fexample.com%2F1"></script>
+script-src 32: safe <script src="/js/%2F%2Fevil.example%2Fx"></script>
+script-src 33: safe <script src="/js/%5C%5Cevil.example%5Cx"></script>
+script-src 34: safe <script src="/js/%2F%5Cevil.example"></script>
+script-src 35: safe <script src="/js/https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%26c%3D%3C2%3E%23%22frag%22"></script>
+script-src 36: safe <script src="/js/http%3A%2F%2Fexample.com%2F%20a%20b"></script>
+script-src 37: safe <script src="/js/mailto%3Aa%40example.com%3Fsubject%3D%3Chi%3E"></script>
+script-src 38: safe <script src="/js/tel%3A%2B1-555-0100"></script>
+script-src 39: safe <script src="/js/%2Fpath%2Fto%3Fx%3D1%26y%3D%272%27"></script>
+script-src 40: safe <script src="/js/page.html"></script>
+script-src 41: safe <script src="/js/%3Fnext%3Djavascript%3Aalert%281%29"></script>
+script-src 42: safe <script src="/js/%23%22onclick%3D%22alert%281%29"></script>
+script-src 43: safe <script src="/js/x%3Ay"></script>
+script-src 44: safe <script src="/js/%3Ajavascript%3Aalert%281%29"></script>
+script-src 45: safe <script src="/js/%7B%7B%20v%20%7D%7D%7B%25%20if%20v%20%25%7D"></script>
+script-src 46: safe <script src="/js/..%2F..%2Fetc%2Fpasswd"></script>
+script-src 47: safe <script src="/js/a%2Fb%3Fc%3Dd%26e%3Df%23g"></script>
+script-src 48: safe <script src="/js/%2522%253E%253Cscript%253E"></script>
+script-src 49: safe <script src="/js/%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E"></script>
+script-src 50: safe <script src="/js/java%09script%3Aalert%281%29"></script>
+script-src 51: safe <script src="/js/java%0Ascript%3Aalert%281%29"></script>
+script-src 52: safe <script src="/js/java%0Dscript%3Aalert%281%29"></script>
+script-src 53: safe <script src="/js/%09javascript%3Aalert%281%29"></script>
+script-src 54: safe <script src="/js/%0Ajavascript%3Aalert%281%29"></script>
+script-src 55: safe <script src="/js/%01javascript%3Aalert%281%29"></script>
+script-src 56: safe <script src="/js/%1Fjavascript%3Aalert%281%29"></script>
+script-src 57: safe <script src="/js/javascript%0B%3Aalert%281%29"></script>
+script-src 58: safe <script src="/js/%C2%A0javascript%3Aalert%281%29"></script>
+script-src 59: safe <script src="/js/line%20one%0Aline%20two%09tab"></script>
+script-src 60: safe <script src="/js/"></script>
+mailto 1: safe <a href="mailto:%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 2: safe <a href="mailto:%3C%2Fp%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 3: safe <a href="mailto:%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E">x</a>
+mailto 4: safe <a href="mailto:%3Csvg%2Fonload%3Dalert%281%29%3E">x</a>
+mailto 5: safe <a href="mailto:%22%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 6: safe <a href="mailto:%27%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 7: safe <a href="mailto:%22%20onmouseover%3D%22alert%281%29">x</a>
+mailto 8: safe <a href="mailto:%27%20onmouseover%3D%27alert%281%29">x</a>
+mailto 9: safe <a href="mailto:%22%20autofocus%20onfocus%3Dalert%281%29%20x%3D%22">x</a>
+mailto 10: safe <a href="mailto:%60onmouseover%3Dalert%281%29">x</a>
+mailto 11: safe <a href="mailto:x%20onmouseover%3Dalert%281%29">x</a>
+mailto 12: safe <a href="mailto:%3C%2Ftitle%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 13: safe <a href="mailto:%3C%2Ftextarea%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 14: safe <a href="mailto:%3C%2FTEXTAREA%20%3E%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E">x</a>
+mailto 15: safe <a href="mailto:--%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 16: safe <a href="mailto:%5D%5D%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 17: safe <a href="mailto:%26lt%3Bscript%26gt%3Balert%281%29%26lt%3B%2Fscript%26gt%3B">x</a>
+mailto 18: safe <a href="mailto:%26%2360%3Bscript%26%2362%3B">x</a>
+mailto 19: safe <a href="mailto:%26quot%3B%20onmouseover%3D%26quot%3Balert%281%29">x</a>
+mailto 20: safe <a href="mailto:javascript%3Aalert%281%29">x</a>
+mailto 21: safe <a href="mailto:JaVaScRiPt%3Aalert%281%29">x</a>
+mailto 22: safe <a href="mailto:%20javascript%3Aalert%281%29">x</a>
+mailto 23: safe <a href="mailto:javascript%26colon%3Balert%281%29">x</a>
+mailto 24: safe <a href="mailto:javascript%26%2358%3Balert%281%29">x</a>
+mailto 25: safe <a href="mailto:%26%23106%3Bavascript%3Aalert%281%29">x</a>
+mailto 26: safe <a href="mailto:javascript%3A%2F%2Fexample.com%2F%250Aalert%281%29">x</a>
+mailto 27: safe <a href="mailto:data%3Atext%2Fhtml%2C%3Cscript%3Ealert%281%29%3C%2Fscript%3E">x</a>
+mailto 28: safe <a href="mailto:data%3Atext%2Fhtml%3Bbase64%2CPHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg%3D%3D">x</a>
+mailto 29: safe <a href="mailto:vbscript%3Amsgbox%281%29">x</a>
+mailto 30: safe <a href="mailto:file%3A%2F%2F%2Fetc%2Fpasswd">x</a>
+mailto 31: safe <a href="mailto:blob%3Ahttps%3A%2F%2Fexample.com%2F1">x</a>
+mailto 32: safe <a href="mailto:%2F%2Fevil.example%2Fx">x</a>
+mailto 33: safe <a href="mailto:%5C%5Cevil.example%5Cx">x</a>
+mailto 34: safe <a href="mailto:%2F%5Cevil.example">x</a>
+mailto 35: safe <a href="mailto:https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%26c%3D%3C2%3E%23%22frag%22">x</a>
+mailto 36: safe <a href="mailto:http%3A%2F%2Fexample.com%2F%20a%20b">x</a>
+mailto 37: safe <a href="mailto:mailto%3Aa%40example.com%3Fsubject%3D%3Chi%3E">x</a>
+mailto 38: safe <a href="mailto:tel%3A%2B1-555-0100">x</a>
+mailto 39: safe <a href="mailto:%2Fpath%2Fto%3Fx%3D1%26y%3D%272%27">x</a>
+mailto 40: safe <a href="mailto:page.html">x</a>
+mailto 41: safe <a href="mailto:%3Fnext%3Djavascript%3Aalert%281%29">x</a>
+mailto 42: safe <a href="mailto:%23%22onclick%3D%22alert%281%29">x</a>
+mailto 43: safe <a href="mailto:x%3Ay">x</a>
+mailto 44: safe <a href="mailto:%3Ajavascript%3Aalert%281%29">x</a>
+mailto 45: safe <a href="mailto:%7B%7B%20v%20%7D%7D%7B%25%20if%20v%20%25%7D">x</a>
+mailto 46: safe <a href="mailto:..%2F..%2Fetc%2Fpasswd">x</a>
+mailto 47: safe <a href="mailto:a%2Fb%3Fc%3Dd%26e%3Df%23g">x</a>
+mailto 48: safe <a href="mailto:%2522%253E%253Cscript%253E">x</a>
+mailto 49: safe <a href="mailto:%C3%BCn%C3%AFc%C3%B6d%C3%A9%20%3Cb%3E">x</a>
+mailto 50: safe <a href="mailto:java%09script%3Aalert%281%29">x</a>
+mailto 51: safe <a href="mailto:java%0Ascript%3Aalert%281%29">x</a>
+mailto 52: safe <a href="mailto:java%0Dscript%3Aalert%281%29">x</a>
+mailto 53: safe <a href="mailto:%09javascript%3Aalert%281%29">x</a>
+mailto 54: safe <a href="mailto:%0Ajavascript%3Aalert%281%29">x</a>
+mailto 55: safe <a href="mailto:%01javascript%3Aalert%281%29">x</a>
+mailto 56: safe <a href="mailto:%1Fjavascript%3Aalert%281%29">x</a>
+mailto 57: safe <a href="mailto:javascript%0B%3Aalert%281%29">x</a>
+mailto 58: safe <a href="mailto:%C2%A0javascript%3Aalert%281%29">x</a>
+mailto 59: safe <a href="mailto:line%20one%0Aline%20two%09tab">x</a>
+mailto 60: safe <a href="mailto:">x</a>
+840 cases, 0 unsafe

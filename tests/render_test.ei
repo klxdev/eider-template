@@ -1,0 +1,187 @@
+// Rendering: every tag, every kind of value, and the errors of a render (data that does not
+// fit an unchecked template). Templates are parsed at run time here.
+
+import template
+
+@[derive(TemplateData)]
+type Color = | Red | Green
+
+@[derive(TemplateData)]
+type Item = { name: String, qty: i32, color: Color }
+
+@[derive(TemplateData)]
+type All = {
+    text: String,
+    lit: str,
+    yes: bool,
+    no: bool,
+    small: u8,
+    neg: i64,
+    huge: u64,
+    size: usize,
+    ratio: f64,
+    half: f32,
+    some: Option[String],
+    none: Option[String],
+    boxed: Box[i32],
+    html: template.TrustedHtml,
+    items: List[Item],
+    empty: List[Item],
+    grid: List[List[i32]],
+    map: Map[String, i32],
+    first: Item,
+    maybe: Option[Item],
+    nobody: Option[Item],
+}
+
+@[derive(TemplateData)]
+type Tree = { label: String, kids: List[Tree] }
+
+fn s(x: str) -> String { String.from(x) }
+
+fn all() -> All {
+    let mut m: Map[String, i32] = Map.new()
+    m.insert(s("k"), 5)
+    let a = Item(s("a<1>"), 2, Red)
+    let b = Item(s("b"), 0, Green)
+    All(s("x & y"), "lit<", true, false, 255, -42, 18446744073709551615, 7, 0.25, 1.5f32, Some(s("some")), None, Box.new(9), template.trusted_html(s("<b>bold</b>")), List[a, b], List.new(), List[List[1, 2], List[3]], m, a, Some(b), None)
+}
+
+fn show(label: str, r: Result[String, template.Error]) uses io {
+    match r {
+        Ok(out) => print("{label}: {out}")
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: ERROR {m}")
+        }
+    }
+}
+
+fn t[T: template.TemplateData](label: str, src: str, data: T) uses io {
+    match template.parse(String.from(src)) {
+        Ok(tpl) => show(label, tpl.render(data))
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: PARSE {m}")
+        }
+    }
+}
+
+fn set(srcs: List[template.Source]) -> template.Set {
+    match template.compile(srcs) {
+        Ok(x) => x
+        Err(e) => {
+            panic(template.error_text(e))
+            template.must_compile(List.new())
+        }
+    }
+}
+
+fn set_err(label: str, srcs: List[template.Source]) uses io {
+    match template.compile(srcs) {
+        Ok(_) => print("{label}: ok")
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: {m}")
+        }
+    }
+}
+
+fn main() uses io {
+    print("-- values")
+    t("text", r#"[{{ text }}] [{{ lit }}]"#, all())
+    t("booleans", r#"{{ yes }} {{ no }}"#, all())
+    t("integers", r#"{{ small }} {{ neg }} {{ huge }} {{ size }} {{ boxed }}"#, all())
+    t("floats", r#"{{ ratio }} {{ half }}"#, all())
+    t("options", r#"[{{ some }}] [{{ none }}]"#, all())
+    t("enum", r#"{{ first.color }}"#, all())
+    t("nested field", r#"{{ first.name }} x{{ first.qty }}"#, all())
+    t("field of an absent option", r#"[{{ nobody.name }}] [{{ maybe.name }}]"#, all())
+    t("map", r#"{{ map.k }}"#, all())
+    t("trusted html in text", r#"<p>{{ html }}</p>"#, all())
+    t("string literal", r#"<p title="{{ "a'b" }}">{{ "<i>" }} {{ '{{' }}</p>"#, all())
+    t("the data itself", r#"<p>{{ . }}</p>"#, s("just <text>"))
+    t("a number as the data", r#"<a href="/n/{{ . }}">{{ . }}</a>"#, 12)
+    t("comment", r#"a{# nothing <script> {{ x }} #}b"#, all())
+
+    print("-- if")
+    t("true and false", r#"{% if yes %}Y{% end %}{% if no %}N{% end %}"#, all())
+    t("else", r#"{% if no %}N{% else %}E{% end %}"#, all())
+    t("else if", r#"{% if no %}1{% else if none %}2{% else if yes %}3{% else %}4{% end %}"#, all())
+    t("else if, last else", r#"{% if no %}1{% else if none %}2{% else %}4{% end %}"#, all())
+    t("not", r#"{% if not no %}not{% end %}"#, all())
+    t("truth of text, numbers, lists, options, records", r#"{% if text %}t{% end %}{% if small %}s{% end %}{% if items %}i{% end %}{% if empty %}E{% end %}{% if some %}o{% end %}{% if none %}N{% end %}{% if first %}r{% end %}{% if nobody %}B{% end %}{% if html %}h{% end %}"#, all())
+    t("zero and empty text are false", r#"{% for i in items %}{% if i.qty %}{{ i.qty }}{% else %}none{% end %} {% end %}"#, all())
+    t("==", r#"{% if first.color == "Red" %}red{% end %}{% if first.color == "Green" %}green{% end %}{% if small == "255" %} 255{% end %}"#, all())
+    t("!=", r#"{% if first.color != "Red" %}not red{% else %}red{% end %}"#, all())
+    t("not ==", r#"{% if not first.color == "Green" %}not green{% end %}"#, all())
+    t("== on an absent option", r#"{% if none == "" %}eq{% else %}ne{% end %}"#, all())
+
+    print("-- for")
+    t("list", r#"{% for i in items %}<li>{{ i.name }}</li>{% end %}"#, all())
+    t("loop variables", r#"{% for i in items %}{{ loop.index }}{% if loop.first %}F{% end %}{% if loop.last %}L{% end %} {% end %}"#, all())
+    t("else of an empty list", r#"{% for i in empty %}x{% else %}nothing{% end %}"#, all())
+    t("nested", r#"{% for row in grid %}[{% for n in row %}{{ n }}{% if not loop.last %},{% end %}{% end %}]{% end %}"#, all())
+    t("item shadows a field", r#"{% for text in items %}{{ text.name }} {% end %}{{ text }}"#, all())
+    t("outer fields inside a loop", r#"{% for i in items %}{{ text }}:{{ i.qty }} {% end %}"#, all())
+    t("over the data itself", r#"{% for x in . %}{{ x }};{% end %}"#, List[s("a"), s("<b>")])
+    t("over an absent option", r#"{% for x in nobody %}x{% else %}none{% end %}"#, all())
+
+    print("-- include, with, recursion")
+    let tree = Tree(s("root"), List[Tree(s("a"), List[Tree(s("a1 <x>"), List.new())]), Tree(s("b"), List.new())])
+    let trees = set(List[
+        template.source("page", r#"<ul>{% include "node" %}</ul>"#),
+        template.source("node", r#"<li>{{ label }}{% if kids %}<ul>{% for k in kids %}{% include "node" with k %}{% end %}</ul>{% end %}</li>"#),
+    ])
+    show("tree", trees.render("page", tree))
+    show("tree checks", match template.check_named[Tree](trees, "page") {
+        Ok(_) => Ok(s("ok"))
+        Err(e) => Err(e)
+    })
+    let forever = set(List[template.source("a", r#"x{% include "a" %}"#)])
+    show("endless include", forever.render("a", 1))
+    let scoped = set(List[
+        template.source("outer", r#"{% for i in items %}{% include "inner" with i %}{% include "sees" %}{% end %}"#),
+        template.source("inner", r#"({{ name }})"#),
+        template.source("sees", r#"[{{ text }}]"#),
+    ])
+    show("include starts from its own data", scoped.render("outer", all()))
+
+    print("-- layouts")
+    let site = set(List[
+        template.source("base", r#"<title>{% block title %}Site{% end %}</title><body>{% block body %}<p>default</p>{% end %}{% block foot %}<hr>{% end %}</body>"#),
+        template.source("section", r#"{% extends "base" %}{% block body %}<h1>{{ text }}</h1>{% block inner %}<p>section</p>{% end %}{% end %}"#),
+        template.source("page", r#"{# a page #}  {% extends "section" %} {% block title %}{{ text }}{% end %} {% block inner %}<p>{{ first.name }}</p>{% end %}"#),
+    ])
+    show("base", site.render("base", all()))
+    show("section", site.render("section", all()))
+    show("page", site.render("page", all()))
+    set_err("unknown block", List[template.source("base", "{{% block a %}}{{% end %}}"), template.source("p", "{{% extends \"base\" %}}{{% block b %}}{{% end %}}")])
+    set_err("content outside blocks", List[template.source("base", "{{% block a %}}{{% end %}}"), template.source("p", "{{% extends \"base\" %}}<p>x</p>")])
+    set_err("extends itself", List[template.source("a", "{{% extends \"b\" %}}"), template.source("b", "{{% extends \"a\" %}}")])
+    set_err("two extends", List[template.source("a", "x"), template.source("b", "{{% extends \"a\" %}}{{% extends \"a\" %}}")])
+    set_err("same name twice", List[template.source("a", "x"), template.source("a", "y")])
+    set_err("no name", List[template.source("", "x")])
+    set_err("error in the second template", List[template.source("a", "x"), template.source("b", "<p>\n<a href={{{{ u }}}}>")])
+    set_err("block override that opens a script", List[template.source("base", "{{% block a %}}{{% end %}}"), template.source("p", "{{% extends \"base\" %}}{{% block a %}}<script>{{% end %}}")])
+
+    print("-- data that does not fit")
+    t("missing field", "<p>\n  {{{{ nope }}}}</p>", all())
+    t("missing nested field", r#"{{ first.nope }}"#, all())
+    t("field of text", r#"{{ text.len }}"#, all())
+    t("printing a list", r#"{{ items }}"#, all())
+    t("printing a record", r#"{{ first }}"#, all())
+    t("for over text", r#"{% for x in text %}{% end %}"#, all())
+    t("trusted html in an attribute", r#"<p title="{{ html }}">x</p>"#, all())
+    t("missing field in a condition", r#"{% if nope %}{% end %}"#, all())
+    t("comparing a list", r#"{% if items == "x" %}eq{% else %}ne{% end %}"#, all())
+
+    print("-- hand-built values")
+    let v = template.Record(List[
+        template.Field(s("title"), template.Text(s("a <b>"))),
+        template.Field(s("n"), template.Int(3)),
+        template.Field(s("rows"), template.Items(List[template.Text(s("x")), template.Null, template.Bool(true), template.Float(2.5)])),
+        template.Field(s("raw"), template.Trusted(s("<hr>"))),
+    ])
+    t("record", r#"{{ title }} {{ n }} {% for r in rows %}[{{ r }}]{% end %} {{ raw }}"#, v)
+}

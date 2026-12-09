@@ -1,0 +1,97 @@
+// check[T] and check_named[T]: a template compared with the type of its data, before any
+// data exists. Each line is one template checked against `Page`.
+
+import template
+
+@[derive(TemplateData)]
+type Kind = | Draft | Live
+
+@[derive(TemplateData)]
+type Author = { name: String, site: Option[String] }
+
+@[derive(TemplateData)]
+type Post = { title: String, kind: Kind, author: Author, tags: List[String], body: template.TrustedHtml }
+
+@[derive(TemplateData)]
+type Page = { title: String, count: i32, posts: List[Post], featured: Option[Post], extra: Map[String, String], dyn: template.Value }
+
+fn c(label: str, src: str) uses io {
+    let t = match template.parse(String.from(src)) {
+        Ok(x) => x
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: PARSE {m}")
+            return
+        }
+    }
+    match template.check[Page](t) {
+        Ok(_) => print("{label}: ok")
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: {m}")
+        }
+    }
+}
+
+fn named(label: str, srcs: List[template.Source], name: str) uses io {
+    let set = match template.compile(srcs) {
+        Ok(x) => x
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: COMPILE {m}")
+            return
+        }
+    }
+    match template.check_named[Page](set, name) {
+        Ok(_) => print("{label}: ok")
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: {m}")
+        }
+    }
+}
+
+fn main() uses io {
+    print("-- fits")
+    c("fields", r#"{{ title }} {{ count }}"#)
+    c("loop and nested fields", r#"{% for p in posts %}{{ p.title }} by {{ p.author.name }} {{ p.kind }}{% for t in p.tags %}{{ t }}{% end %}{% end %}"#)
+    c("through an option", r#"{{ featured.title }} {{ featured.author.site }}"#)
+    c("loop through an option", r#"{% for t in featured.tags %}{{ t }}{% end %}"#)
+    c("trusted html in text", r#"{% for p in posts %}<div>{{ p.body }}</div>{% end %}"#)
+    c("conditions", r#"{% if posts %}{% end %}{% if featured %}{% end %}{% if featured.kind == "Live" %}{% end %}{% if count == "3" %}{% end %}"#)
+    c("any key of a map", r#"{{ extra.anything }}"#)
+    c("anything below a Value", r#"{{ dyn.a.b }}{% for x in dyn.list %}{{ x.y }}{% end %}"#)
+    c("loop variables", r#"{% for p in posts %}{{ loop.index }}{% end %}"#)
+    c("shadowing", r#"{% for title in posts %}{{ title.author.name }}{% end %}{{ title }}"#)
+    c("the data itself in a condition", r#"{% if . %}x{% end %}"#)
+
+    print("-- does not fit")
+    c("unknown field", "<h1>{{{{ title }}}}</h1>\n<p>{{{{ titel }}}}</p>")
+    c("unknown nested field", r#"{{ featured.author.nme }}"#)
+    c("unknown field of a loop item", r#"{% for p in posts %}<i>{{ p.name }}</i>{% end %}"#)
+    c("field of text", r#"{{ title.length }}"#)
+    c("field of a list", r#"{{ posts.title }}"#)
+    c("item used outside its loop", r#"{% for p in posts %}{% end %}{{ p.title }}"#)
+    c("printing a list", r#"{{ posts }}"#)
+    c("printing a record", r#"{{ featured }}"#)
+    c("printing the data itself", r#"{{ . }}"#)
+    c("loop over text", r#"{% for x in title %}{% end %}"#)
+    c("loop over a record", r#"{% for x in featured %}{% end %}"#)
+    c("trusted html in an attribute", r#"{% for p in posts %}<div title="{{ p.body }}"></div>{% end %}"#)
+    c("trusted html in a URL", r#"<a href="{{ featured.body }}">x</a>"#)
+    c("comparing a list", r#"{% if posts == "x" %}{% end %}"#)
+    c("comparing trusted html", r#"{% if featured.body == "x" %}{% end %}"#)
+    c("unknown field in a condition", r#"{% if posts %}{% else if nope %}{% end %}"#)
+    c("unknown field in an else branch", r#"{% for p in posts %}{% else %}{{ nope }}{% end %}"#)
+
+    print("-- sets")
+    let post = template.source("post", r#"<h2>{{ title }}</h2>{% include "author" with author %}"#)
+    let author = template.source("author", r#"<i>{{ name }}</i>"#)
+    let bad_author = template.source("author", "<i>\n{{{{ nam }}}}</i>")
+    named("includes with their own data", List[template.source("page", r#"{% for p in posts %}{% include "post" with p %}{% end %}"#), post, author], "page")
+    named("error inside an included template", List[template.source("page", r#"{% for p in posts %}{% include "post" with p %}{% end %}"#), post, bad_author], "page")
+    named("include without `with` gets the page's data", List[template.source("page", r#"{% for p in posts %}{% include "post" %}{% end %}"#), post, author], "page")
+    named("include with something that is not there", List[template.source("page", r#"{% include "post" with latest %}"#), post, author], "page")
+    named("layout", List[template.source("base", r#"<title>{% block t %}{{ title }}{% end %}</title>{% block main %}{% end %}"#), template.source("page", r#"{% extends "base" %}{% block main %}{{ cnt }}{% end %}"#)], "page")
+    named("unknown template", List[post, author], "page")
+}

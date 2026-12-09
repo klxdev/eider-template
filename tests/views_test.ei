@@ -1,0 +1,50 @@
+// Templates embedded and checked while the program is compiled: a layout, a page that
+// extends it, and partials, with the data's type checked against all of them. The output is
+// the golden page.
+
+import template
+
+@[derive(TemplateData)]
+type State = | Available | Sold
+
+@[derive(TemplateData)]
+type Product = { id: u32, name: String, link: String, image: String, state: State, price: f64, tags: List[String], blurb: template.TrustedHtml }
+
+@[derive(TemplateData)]
+type User = { id: i64, name: String, admin: bool }
+
+@[derive(TemplateData)]
+type Page = { theme: String, user: User, heading: String, note: Option[String], query: String, products: List[Product] }
+
+const VIEWS: template.Set = comptime template.must_check_named[Page](template.must_compile(List[
+    template.source("layout", embed("views/layout.html")),
+    template.source("nav", embed("views/nav.html")),
+    template.source("products", embed("views/products.html")),
+    template.source("product", embed("views/product.html")),
+]), "products")
+
+fn s(x: str) -> String { String.from(x) }
+
+fn show(r: Result[String, template.Error]) uses io {
+    match r {
+        Ok(html) => print(html)
+        Err(e) => print(template.error_text(e))
+    }
+}
+
+fn main() uses io {
+    let views = VIEWS
+    print(views.names())
+    let products = List[
+        Product(1, s("Tea <green>"), s("/p/1?ref=list&x=\"1\""), s("tea 1.png"), Available, 4.5, List[s("hot"), s("a&b")], template.trusted_html(s("<em>Fresh</em> leaves"))),
+        Product(2, s("\"Cake\""), s("javascript:alert(document.cookie)"), s("../../etc/passwd"), Sold, 12.0, List.new(), template.trusted_html(s(""))),
+    ]
+    let page = Page(s("dark"), User(7, s("Ada <admin>"), true), s("Tea & cake"), Some(s("2 for 1 on <b>Fridays</b>")), s("\"><script>alert(1)</script>"), products)
+    show(views.render("products", page))
+    print("----")
+    let empty = Page(s("light/../x"), User(8, s("Bob"), false), s("Nothing"), None, s(""), List.new())
+    show(views.render("products", empty))
+    print("----")
+    show(views.render("nav", User(9, s("Eve"), false)))
+    show(views.render("missing", User(9, s("Eve"), false)))
+}

@@ -1,0 +1,11 @@
+<h1>Links &lt;today&gt;</h1>
+<p class="note">2 &gt; 1</p>
+<ul>
+
+  <li><a href="https://example.com/?a=1&amp;b=2" title="Eider &amp; friends">1. Eider &amp; friends</a></li>
+
+  <li><a href="#unsafe-url" title="&lt;script&gt;alert(1)&lt;/script&gt;">2. &lt;script&gt;alert(1)&lt;/script&gt;</a></li>
+
+</ul>
+<a href="/search?q=Links%20%3Ctoday%3E">Search for this title</a>
+

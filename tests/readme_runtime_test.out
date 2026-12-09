@@ -1,0 +1,4 @@
+article fits Article
+<title>Tea &amp; &lt;cake&gt;</title><main><h1>Tea &amp; &lt;cake&gt;</h1><p class="by">by <a href="/authors/Ada%20L%2F1">Ada L/1</a></p><p>Hello, <em>world</em>.</p></main>
+2:21: a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own
+<b>&lt;Ada&gt;</b>: 3 5 

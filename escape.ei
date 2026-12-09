@@ -1,0 +1,143 @@
+//! template/escape: the escaping functions the template renderer uses, usable on their own.
+//!
+//! - `html`: for element text and for quoted attribute values. `& < > " ' `` ` `` become character
+//!   references, so the result holds none of the bytes that end a text node or a quoted value.
+//! - `url_part`: percent-encoding of one URL component (a path segment, a query value): every
+//!   byte but the unreserved ones of RFC 3986 section 2.3 (`A-Z a-z 0-9 - . _ ~`).
+//! - `url`: a whole URL from untrusted data. It is refused (None) unless it is relative or its
+//!   scheme is on the allow-list (`http`, `https`, `mailto`, `tel`); what is accepted is
+//!   normalized so that it holds no byte that needs quoting in an attribute, except `&` and `'`,
+//!   which `html` then escapes.
+//!
+//! None of these makes text safe inside `<script>`, `<style>`, an event-handler attribute, a
+//! `style` attribute or an unquoted attribute value; the template parser refuses values there.
+
+/// What an unsafe URL is replaced by when a template is rendered: a fragment link that goes
+/// nowhere, easy to find in the output and in logs.
+pub const UNSAFE_URL: str = "#unsafe-url"
+
+fn push_str(inout out: List[u8], s: str) {
+    for b in s.bytes() { out.push(b) }
+}
+
+/// Appends `s` to `out` with `& < > " ' `` ` `` as character references.
+pub fn html_into(inout out: List[u8], s: List[u8]) {
+    for b in s {
+        if b == 38 { push_str(inout out, "&amp;") }
+        else if b == 60 { push_str(inout out, "&lt;") }
+        else if b == 62 { push_str(inout out, "&gt;") }
+        else if b == 34 { push_str(inout out, "&#34;") }
+        else if b == 39 { push_str(inout out, "&#39;") }
+        else if b == 96 { push_str(inout out, "&#96;") }
+        else { out.push(b) }
+    }
+}
+
+fn text_of(b: List[u8]) -> String {
+    // the escapers keep valid UTF-8 valid: they replace ASCII bytes by ASCII text, or encode
+    // every byte of a sequence
+    match String.from_bytes(b) {
+        Ok(s) => s
+        Err(_) => String.from("")
+    }
+}
+
+/// `s` for element text or a quoted attribute value.
+pub fn html(s: String) -> String {
+    let mut out: List[u8] = List.new()
+    html_into(inout out, s.bytes())
+    text_of(out)
+}
+
+fn hex_digit(v: u8) -> u8 { if v < 10 { 48 + v } else { 55 + v } }
+
+fn push_pct(inout out: List[u8], b: u8) {
+    out.push(37)
+    out.push(hex_digit(b >> 4))
+    out.push(hex_digit(b & 15))
+}
+
+fn is_alnum(b: u8) -> bool { (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) }
+
+fn is_unreserved(b: u8) -> bool { is_alnum(b) || b == 45 || b == 46 || b == 95 || b == 126 }
+
+/// Appends `s` percent-encoded as one URL component (RFC 3986 section 2.3: only the unreserved
+/// bytes are kept).
+pub fn url_part_into(inout out: List[u8], s: List[u8]) {
+    for b in s {
+        if is_unreserved(b) { out.push(b) } else { push_pct(inout out, b) }
+    }
+}
+
+/// `s` percent-encoded as one URL component.
+pub fn url_part(s: String) -> String {
+    let mut out: List[u8] = List.new()
+    url_part_into(inout out, s.bytes())
+    text_of(out)
+}
+
+fn lower(b: u8) -> u8 { if b >= 65 && b <= 90 { b + 32 } else { b } }
+
+/// Whether `scheme` (any case) is on the allow-list: http, https, mailto, tel.
+pub fn scheme_allowed(scheme: List[u8]) -> bool {
+    let mut l: List[u8] = List.new()
+    for b in scheme { l.push(lower(b)) }
+    l == "http".bytes() || l == "https".bytes() || l == "mailto".bytes() || l == "tel".bytes()
+}
+
+/// The bytes `a` up to `b` of `s`. (Not `List.slice`: the templates are also parsed in
+/// `comptime` constants, and the compiler's evaluator does not run that method in Eider 0.10.)
+pub fn sub(s: List[u8], a: usize, b: usize) -> List[u8] {
+    let mut out: List[u8] = List.new()
+    for i in a..b { out.push(s[i]) }
+    out
+}
+
+/// `s` without the leading and trailing bytes a browser strips from a URL (C0 controls and space).
+fn url_trim(s: List[u8]) -> List[u8] {
+    let mut a: usize = 0
+    let mut b = s.len()
+    while a < b && s[a] <= 32 { a += 1 }
+    while b > a && s[b - 1] <= 32 { b -= 1 }
+    sub(s, a, b)
+}
+
+/// Whether the URL `s` is relative or has an allowed scheme. The scheme is what precedes the
+/// first `:` that comes before any `/`, `?`, `#` or `\`. A control byte or DEL before that
+/// point makes the URL unsafe (browsers drop tabs and newlines inside a URL, so
+/// `java<tab>script:` is a scheme to them), and so does any text before the `:` that is not
+/// an allowed scheme (`a b:c` is refused although a browser reads it as a relative URL).
+pub fn url_is_safe(s: List[u8]) -> bool {
+    let t = url_trim(s)
+    for i in 0..t.len() {
+        let b = t[i]
+        if b == 47 || b == 63 || b == 35 || b == 92 { return true }
+        if b == 58 { return i > 0 && scheme_allowed(sub(t, 0, i)) }
+        if b < 32 || b == 127 { return false }
+    }
+    true
+}
+
+fn url_keeps(b: u8) -> bool {
+    if is_unreserved(b) { return true }
+    // the reserved bytes of RFC 3986 section 2.2 and `%` (an existing escape stays as it is)
+    b == 58 || b == 47 || b == 63 || b == 35 || b == 91 || b == 93 || b == 64 || b == 33 || b == 36 || b == 38 || b == 39 || b == 40 || b == 41 || b == 42 || b == 43 || b == 44 || b == 59 || b == 61 || b == 37
+}
+
+/// Appends the URL `s`, trimmed and with every byte outside RFC 3986's reserved and unreserved
+/// sets percent-encoded, when `url_is_safe(s)`; returns false and appends nothing otherwise.
+/// The result may hold `&` and `'`: pass it through `html` before it goes into an attribute.
+pub fn url_into(inout out: List[u8], s: List[u8]) -> bool {
+    if !url_is_safe(s) { return false }
+    for b in url_trim(s) {
+        if url_keeps(b) { out.push(b) } else { push_pct(inout out, b) }
+    }
+    true
+}
+
+/// The URL `s` normalized, or None when its scheme is not allowed (see `url_is_safe`).
+pub fn url(s: String) -> Option[String] {
+    let mut out: List[u8] = List.new()
+    if !url_into(inout out, s.bytes()) { return None }
+    Some(text_of(out))
+}

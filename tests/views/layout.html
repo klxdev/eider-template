@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}Shop{% end %}</title>
+<link rel="stylesheet" href="/css/{{ theme }}.css">
+</head>
+<body class="{% if user.admin %}admin{% else %}member{% end %}">
+<nav>{% include "nav" with user %}</nav>
+<main>
+{% block main %}<p>Nothing here.</p>{% end %}
+</main>
+<footer>{% block footer %}&copy; Shop{% end %}</footer>
+</body>
+</html>

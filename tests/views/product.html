@@ -1,0 +1,7 @@
+<li class="product {{ state }}" data-id="{{ id }}">
+    <a href="{{ link }}">{{ name }}</a>
+    <img src="/img/{{ image }}" alt="{{ name }}">
+    {% if state == "Sold" %}<s>{{ price }}</s>{% else %}<b>{{ price }}</b>{% end %}
+    {% for t in tags %}<span class="tag{% if loop.first %} first{% end %}">{{ loop.index }}. {{ t }}</span>{% if not loop.last %}, {% end %}{% end %}
+    {{ blurb }}
+  </li>

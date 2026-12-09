@@ -1,0 +1,45 @@
+a &lt; b &amp;&amp; c &gt; &#34;d&#34; &#39;e&#39; &#96;f&#96;
+plain text, ünïcödé, 日本語
+&amp;amp; stays escaped twice
+
+a%20b%2Fc%3Fd%3De%26f%23g
+AZaz09-._~
+%C3%BC%25%22%3C%3E
+..%2F..
+url [https://example.com/a?b=c#d] -> [https://example.com/a?b=c#d]
+url [HTTP://EXAMPLE.COM] -> [HTTP://EXAMPLE.COM]
+url [mailto:someone@example.com] -> [mailto:someone@example.com]
+url [tel:+15550100] -> [tel:+15550100]
+url [/just/a/path] -> [/just/a/path]
+url [relative/path.html] -> [relative/path.html]
+url [my file.html] -> [my%20file.html]
+url [?q=1] -> [?q=1]
+url [#top] -> [#top]
+url [] -> []
+url [//host/path] -> [//host/path]
+url [  https://example.com/  ] -> [https://example.com/]
+url [https://example.com/a b"c<d>e`f] -> [https://example.com/a%20b%22c%3Cd%3Ee%60f]
+url [https://example.com/ü] -> [https://example.com/%C3%BC]
+url [https://example.com/%20%zz] -> [https://example.com/%20%zz]
+url [javascript:alert(1)] -> refused
+url [JAVASCRIPT:alert(1)] -> refused
+url [ javascript:alert(1)] -> refused
+url [java	script:alert(1)] -> refused
+url [java
+script:alert(1)] -> refused
+url [javascript:alert(1)] -> refused
+url [data:text/html,x] -> refused
+url [vbscript:x] -> refused
+url [ftp://example.com/] -> refused
+url [a b:c] -> refused
+url [:x] -> refused
+url [x:y] -> refused
+url [/a:b] -> [/a:b]
+url [?a:b] -> [?a:b]
+url [#a:b] -> [#a:b]
+url [a/b:c] -> [a/b:c]
+url [\\host\share] -> [%5C%5Chost%5Cshare]
+true
+true
+false
+#unsafe-url

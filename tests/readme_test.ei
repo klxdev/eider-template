@@ -1,0 +1,23 @@
+import template
+
+@[derive(TemplateData)]
+type Link = { label: String, url: String }
+
+@[derive(TemplateData)]
+type Page = { title: String, note: Option[String], links: List[Link] }
+
+// Parsed and compared with `Page` while the program is compiled: an error in the template,
+// or a name `Page` does not have, stops the build with the template's line and column.
+const PAGE: template.Template = comptime template.must_check[Page](template.must_parse(embed("views/hello.html")))
+
+fn main() uses io {
+    let links = List[
+        Link(String.from("Eider & friends"), String.from("https://example.com/?a=1&b=2")),
+        Link(String.from("<script>alert(1)</script>"), String.from("javascript:alert(1)")),
+    ]
+    let page = Page(String.from("Links <today>"), Some(String.from("2 > 1")), links)
+    match PAGE.render(page) {
+        Ok(html) => print(html)
+        Err(e) => print(template.error_text(e))
+    }
+}

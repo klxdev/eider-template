@@ -1,0 +1,57 @@
+// template/escape on its own: the three escapers and the URL check.
+
+import template.escape
+
+fn u(s: str) uses io {
+    match escape.url(String.from(s)) {
+        Some(x) => print("url [{s}] -> [{x}]")
+        None => print("url [{s}] -> refused")
+    }
+}
+
+fn main() uses io {
+    print(escape.html(String.from("a < b && c > \"d\" 'e' `f`")))
+    print(escape.html(String.from("plain text, ünïcödé, 日本語")))
+    print(escape.html(String.from("&amp; stays escaped twice")))
+    print(escape.html(String.from("")))
+    print(escape.url_part(String.from("a b/c?d=e&f#g")))
+    print(escape.url_part(String.from("AZaz09-._~")))
+    print(escape.url_part(String.from("ü%\"<>")))
+    print(escape.url_part(String.from("../..")))
+    u("https://example.com/a?b=c#d")
+    u("HTTP://EXAMPLE.COM")
+    u("mailto:someone@example.com")
+    u("tel:+15550100")
+    u("/just/a/path")
+    u("relative/path.html")
+    u("my file.html")
+    u("?q=1")
+    u("#top")
+    u("")
+    u("//host/path")
+    u("  https://example.com/  ")
+    u("https://example.com/a b\"c<d>e`f")
+    u("https://example.com/ü")
+    u("https://example.com/%20%zz")
+    u("javascript:alert(1)")
+    u("JAVASCRIPT:alert(1)")
+    u(" javascript:alert(1)")
+    u("java\tscript:alert(1)")
+    u("java\nscript:alert(1)")
+    u("\u{1}javascript:alert(1)")
+    u("data:text/html,x")
+    u("vbscript:x")
+    u("ftp://example.com/")
+    u("a b:c")
+    u(":x")
+    u("x:y")
+    u("/a:b")
+    u("?a:b")
+    u("#a:b")
+    u("a/b:c")
+    u("\\\\host\\share")
+    print(escape.url_is_safe("https:x".bytes()))
+    print(escape.scheme_allowed("HtTpS".bytes()))
+    print(escape.scheme_allowed("javascript".bytes()))
+    print(escape.UNSAFE_URL)
+}

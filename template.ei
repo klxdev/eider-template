@@ -1,0 +1,1825 @@
+//! template: HTML templates whose values are escaped for the place they appear in.
+//!
+//!     @[derive(TemplateData)]
+//!     type Page = { title: String, items: List[String] }
+//!
+//!     const PAGE: template.Template = comptime template.must_check[Page](template.must_parse(embed("page.html")))
+//!
+//!     let html = PAGE.render(Page(title, items))?
+//!
+//! A template is HTML with three kinds of tags (README.md has the whole syntax):
+//!
+//!     {{ user.name }}                         a value
+//!     {% if user.admin %} .. {% else %} .. {% end %}
+//!     {% for item in items %} .. {% end %}
+//!     {% include "row" with item %}           another template of the set
+//!     {% extends "layout" %}  {% block main %} .. {% end %}
+//!     {# a comment #}
+//!
+//! The parser follows the HTML around every tag (which element, which attribute, inside which
+//! quotes) and decides, when the template is parsed, how each value is escaped: as text, as a
+//! quoted attribute value, as a whole URL (scheme allow-list) or as a part of a URL. A value
+//! in a place where no escaping is known to be safe is an error of the template, with its line
+//! and column: inside `<script>` and `<style>`, in an unquoted attribute value, in an
+//! event-handler or `style` attribute, in a tag or attribute name, in a comment, and the
+//! others README.md lists. `{% if %}` and `{% for %}` must leave the HTML in the place where
+//! they began, so the place of a value never depends on the data.
+//!
+//! Data is a `Value` (text, numbers, lists, records). A type gets there through the trait
+//! `TemplateData`, which `@[derive(TemplateData)]` writes for a record or an enum. `check[T]` compares
+//! a template with a type: a field the type does not have, a loop over something that is not a
+//! list. Both the parser and the check can run while the program is compiled (`comptime`),
+//! where an error stops the build.
+//!
+//! Trusted HTML: the only way to put markup from data into the output is a value of type
+//! `TrustedHtml`, made by `template.trusted_html(..)`. Search a code base for `trusted` (any
+//! case) to find every place that does it.
+
+import template.escape
+
+// ---------------------------------------------------------------- errors
+
+/// What is wrong with a template, and where: the template's name in its set, the line and
+/// the column (both from 1, the column in bytes; 0 when the error has no place).
+pub type Error = { template: String, line: u32, col: u32, msg: String }
+
+/// `name:line:col: message`.
+pub fn error_text(e: Error) -> String {
+    let mut s = String.from("")
+    if e.template.len() > 0 {
+        s.append(e.template)
+        s.push_str(":")
+    }
+    if e.line > 0 { s.append("{e.line}:{e.col}:") }
+    if s.len() > 0 { s.push_str(" ") }
+    s.append(e.msg)
+    s
+}
+
+// ---------------------------------------------------------------- data
+
+/// HTML that is written to the output as it is, without escaping. Whoever makes one vouches
+/// for its content: it must not contain anything an attacker chose.
+pub type TrustedHtml = { html: String }
+
+/// Marks `html` as trusted markup. The only way around escaping; keep the calls few and
+/// reviewable.
+pub fn trusted_html(html: String) -> TrustedHtml { TrustedHtml(html) }
+
+/// What a template reads. `Null` is an absent `Option`; it prints as nothing and is false.
+/// `Trusted` is the content of a `TrustedHtml`.
+pub type Value =
+    | Null
+    | Bool(b: bool)
+    | Int(n: i64)
+    | Float(x: f64)
+    | Text(s: String)
+    | Trusted(html: String)
+    | Items(items: List[Value])
+    | Record(fields: List[Field])
+
+/// One named member of a `Record`.
+pub type Field = { name: String, value: Value }
+
+/// What `TemplateData.probe` finds at a path: nothing (`at` is the index of the segment that does not
+/// exist), something printable, trusted HTML, a list, a record, or something only known when
+/// the template runs (a hand-built `Value`).
+pub type Kind = | KMissing(at: usize) | KScalar | KTrusted | KList | KRecord | KAny
+
+/// A type whose values a template can read. Derive it for a record (its fields become the
+/// names the template uses) or an enum (it becomes the text of the variant's name; payloads
+/// are not visible): `@[derive(TemplateData)]`. Every field's type must be `TemplateData` too.
+@[derive]
+pub trait TemplateData {
+    /// The value as the template sees it.
+    fn value(self) -> Value {
+        comptime if is_enum_type[Self] {
+            let mut name = String.from("")
+            comptime for v in variants(Self) {
+                if v.matches(self) { name = String.from(v.name) }
+            }
+            Text(name)
+        } else {
+            let mut fs: List[Field] = List.new()
+            comptime for f in fields(Self) {
+                fs.push(Field(String.from(f.name), self.[f].value()))
+            }
+            Record(fs)
+        }
+    }
+
+    /// What the type has at `path[at..]`. A list's elements are the segment `[]`.
+    fn probe(path: List[String], at: usize) -> Kind {
+        comptime if is_enum_type[Self] {
+            leaf(KScalar, path, at)
+        } else {
+            if at >= path.len() { return KRecord }
+            comptime for f in fields(Self) {
+                if path[at] == String.from(f.name) { return probe_of[f.Type](path, at + 1) }
+            }
+            KMissing(at)
+        }
+    }
+}
+
+/// `F.probe(path, at)`, for a type that is only known as a field's.
+pub fn probe_of[F: TemplateData](path: List[String], at: usize) -> Kind { F.probe(path, at) }
+
+fn leaf(k: Kind, path: List[String], at: usize) -> Kind {
+    if at >= path.len() { k } else { KMissing(at) }
+}
+
+impl TemplateData for String {
+    fn value(self) -> Value { Text(self.copy()) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for str {
+    fn value(self) -> Value { Text(String.from(self)) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for bool {
+    fn value(self) -> Value { Bool(self) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for i16 {
+    fn value(self) -> Value { Int(self as i64) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for i32 {
+    fn value(self) -> Value { Int(self as i64) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for i64 {
+    fn value(self) -> Value { Int(self) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for u8 {
+    fn value(self) -> Value { Int(self as i64) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for u16 {
+    fn value(self) -> Value { Int(self as i64) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for u32 {
+    fn value(self) -> Value { Int(self as i64) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+fn big(n: u64) -> Value {
+    // an i64 when it fits; the decimal text of a larger number
+    if n <= 9223372036854775807 { Int(n as i64) } else { Text("{n}") }
+}
+
+impl TemplateData for u64 {
+    fn value(self) -> Value { big(self) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for usize {
+    fn value(self) -> Value { big(self as u64) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for f32 {
+    fn value(self) -> Value { Float(self as f64) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for f64 {
+    fn value(self) -> Value { Float(self) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KScalar, path, at) }
+}
+
+impl TemplateData for TrustedHtml {
+    fn value(self) -> Value { Trusted(self.html.copy()) }
+    fn probe(path: List[String], at: usize) -> Kind { leaf(KTrusted, path, at) }
+}
+
+impl TemplateData for Value {
+    fn value(self) -> Value { self.copy() }
+    fn probe(path: List[String], at: usize) -> Kind { KAny }
+}
+
+impl[T: TemplateData] TemplateData for List[T] {
+    fn value(self) -> Value {
+        let mut out: List[Value] = List.new()
+        for x in self { out.push(x.value()) }
+        Items(out)
+    }
+    fn probe(path: List[String], at: usize) -> Kind {
+        if at >= path.len() { return KList }
+        if path[at] == String.from("[]") { return T.probe(path, at + 1) }
+        KMissing(at)
+    }
+}
+
+impl[T: TemplateData] TemplateData for Option[T] {
+    fn value(self) -> Value {
+        match self {
+            Some(x) => x.value()
+            None => Null
+        }
+    }
+    fn probe(path: List[String], at: usize) -> Kind { T.probe(path, at) }
+}
+
+impl[T: TemplateData] TemplateData for Box[T] {
+    fn value(self) -> Value { self.get().value() }
+    fn probe(path: List[String], at: usize) -> Kind { T.probe(path, at) }
+}
+
+impl[V: TemplateData] TemplateData for Map[String, V] {
+    fn value(self) -> Value {
+        let mut fs: List[Field] = List.new()
+        for (k, v) in self { fs.push(Field(k.copy(), v.value())) }
+        Record(fs)
+    }
+    fn probe(path: List[String], at: usize) -> Kind {
+        if at >= path.len() { return KRecord }
+        V.probe(path, at + 1)
+    }
+}
+
+// ---------------------------------------------------------------- the parsed template
+
+/// A dotted name in a tag (`user.name`; no segments: `.`, the data itself) and where it is.
+type Path = { segs: List[String], line: u32, col: u32 }
+
+type Expr = | PathExpr(p: Path) | Literal(s: String)
+
+/// `[not] path [== "lit" | != "lit"]`; `cmp` is 0 (truth), 1 (==) or 2 (!=).
+type Cond = { negate: bool, path: Path, cmp: u8, lit: String }
+
+// how a value is escaped
+const CTX_TEXT: u8 = 1
+const CTX_ATTR: u8 = 2
+const CTX_URL: u8 = 3
+const CTX_URL_PART: u8 = 4
+
+type Node =
+    | Lit(text: String)
+    | Print(e: Expr, ctx: u8, line: u32, col: u32)
+    | If(c: Cond, yes: List[Node], no: List[Node])
+    | For(name: String, list: Path, body: List[Node], empty: List[Node])
+    | Include(name: String, with: Option[Path], line: u32, col: u32)
+    | Block(name: String, body: List[Node], line: u32, col: u32)
+
+type Unit = { name: String, nodes: List[Node], parent: String, parent_line: u32, parent_col: u32 }
+
+/// Templates that can include and extend each other, parsed, checked and linked.
+pub type Set = { units: List[Unit] }
+
+/// One template (a set of one, named `main`).
+pub type Template = { set: Set }
+
+/// A template's name in a set and its text.
+pub type Source = { name: String, text: String }
+
+/// A `Source` from literals (or from `embed("file")` in a `comptime` constant).
+pub fn source(name: str, text: str) -> Source { Source(String.from(name), String.from(text)) }
+
+// ---------------------------------------------------------------- following the HTML
+
+const M_TEXT: u8 = 0
+const M_TAG_OPEN: u8 = 1       // after `<`
+const M_END_OPEN: u8 = 2       // after `</`
+const M_TAG_NAME: u8 = 3
+const M_IN_TAG: u8 = 4         // between attributes
+const M_ATTR_NAME: u8 = 5
+const M_AFTER_NAME: u8 = 6     // after an attribute name and white space
+const M_BEFORE_VALUE: u8 = 7   // after `=`
+const M_VALUE_DQ: u8 = 8
+const M_VALUE_SQ: u8 = 9
+const M_VALUE_UNQ: u8 = 10
+const M_COMMENT: u8 = 11
+const M_DECL: u8 = 12          // `<!doctype ..>`, `<?..>`, `</3..>`: up to the next `>`
+const M_RAW: u8 = 13           // the content of script, style and the other raw text elements
+const M_RCDATA: u8 = 14        // the content of title and textarea
+const M_STRICT: u8 = 15        // in a tag, after a conditional attribute: white space or `>` must follow
+const M_BANG: u8 = 16          // after `<!`
+
+// what kind of attribute a quoted value belongs to
+const AK_PLAIN: u8 = 0
+const AK_URL: u8 = 1
+const AK_RESOURCE: u8 = 2      // a URL the page loads code or a document from
+const AK_REFUSED: u8 = 3
+const AK_META_CONTENT: u8 = 4
+
+// where a URL attribute's value is
+const PH_START: u8 = 0         // nothing yet
+const PH_PREFIX: u8 = 1        // literal text that does not yet say whether there is a scheme
+const PH_SETTLED: u8 = 2       // the scheme question is settled by literal text
+const PH_AFTER_VALUE: u8 = 3   // a value came first
+const PH_UNSAFE: u8 = 4        // literal text no value may follow
+
+const F_HTTP_EQUIV: u8 = 1
+const F_DYNAMIC_CONTENT: u8 = 2
+
+/// Where in the HTML the parser is. Two states are the same place only if they are equal.
+type State = { mode: u8, tag: List[u8], closing: bool, attr: List[u8], ak: u8, phase: u8, flags: u8, aux: List[u8] }
+
+fn text_state() -> State { State(M_TEXT, List.new(), false, List.new(), AK_PLAIN, PH_START, 0, List.new()) }
+
+fn is(b: List[u8], s: str) -> bool { b == s.bytes() }
+
+fn one_of(b: List[u8], names: List[str]) -> bool {
+    for n in names {
+        if is(b, n) { return true }
+    }
+    false
+}
+
+fn is_space(c: u8) -> bool { c == 32 || c == 9 || c == 10 || c == 13 || c == 12 }
+fn is_alpha(c: u8) -> bool { (c >= 65 && c <= 90) || (c >= 97 && c <= 122) }
+fn lower(c: u8) -> u8 { if c >= 65 && c <= 90 { c + 32 } else { c } }
+
+fn ends_with(b: List[u8], s: str) -> bool {
+    let t = s.bytes()
+    if b.len() < t.len() { return false }
+    let off = b.len() - t.len()
+    for i in 0..t.len() {
+        if b[off + i] != t[i] { return false }
+    }
+    true
+}
+
+fn starts_with(b: List[u8], s: str) -> bool {
+    let t = s.bytes()
+    if b.len() < t.len() { return false }
+    for i in 0..t.len() {
+        if b[i] != t[i] { return false }
+    }
+    true
+}
+
+fn is_raw_tag(t: List[u8]) -> bool { one_of(t, List["script", "style", "xmp", "iframe", "noembed", "noframes"]) }
+fn is_rcdata_tag(t: List[u8]) -> bool { one_of(t, List["title", "textarea"]) }
+
+/// The kind of the attribute `attr` of element `tag` (both lower case) and, for a refused one,
+/// why a value cannot go there.
+fn classify(tag: List[u8], attr: List[u8]) -> (u8, str) {
+    if starts_with(attr, "on") { return (AK_REFUSED, "an event-handler attribute runs its value as script") }
+    if is(attr, "style") { return (AK_REFUSED, "a style attribute is CSS, which this library does not escape") }
+    if one_of(attr, List["srcset", "imagesrcset"]) { return (AK_REFUSED, "srcset holds several URLs, which this library does not check") }
+    if is(attr, "srcdoc") { return (AK_REFUSED, "srcdoc holds a whole HTML document") }
+    if is(attr, "ping") { return (AK_REFUSED, "ping holds several URLs, which this library does not check") }
+    let mut colon = false
+    for b in attr {
+        if b == 58 { colon = true }
+    }
+    if colon {
+        if is(attr, "xlink:href") { return (AK_URL, "") }
+        if one_of(attr, List["xml:lang", "xlink:title"]) { return (AK_PLAIN, "") }
+        return (AK_REFUSED, "an attribute with a namespace prefix (other than xlink:href, xlink:title, xml:lang)")
+    }
+    if is(attr, "xmlns") { return (AK_REFUSED, "xmlns changes how the element is read") }
+    if one_of(tag, List["base", "param", "applet", "animate", "set", "animatetransform", "animatemotion"]) {
+        return (AK_REFUSED, "the attributes of this element decide what other URLs and attributes mean")
+    }
+    if is(tag, "script") {
+        if is(attr, "src") { return (AK_RESOURCE, "") }
+        return (AK_REFUSED, "the attributes of <script> other than src")
+    }
+    if is(tag, "meta") {
+        if is(attr, "content") { return (AK_META_CONTENT, "") }
+        return (AK_REFUSED, "the attributes of <meta> other than content")
+    }
+    if is(tag, "link") {
+        if is(attr, "href") { return (AK_RESOURCE, "") }
+        if one_of(attr, List["rel", "as"]) { return (AK_REFUSED, "rel and as decide how a <link> is loaded") }
+    }
+    if is(tag, "iframe") && one_of(attr, List["sandbox", "allow", "csp"]) { return (AK_REFUSED, "it sets what an <iframe> may do") }
+    if (is(tag, "object") || is(tag, "embed")) && is(attr, "type") { return (AK_REFUSED, "type decides how the content is run") }
+    if is(attr, "src") {
+        if one_of(tag, List["img", "audio", "video", "source", "track", "input", "image"]) { return (AK_URL, "") }
+        return (AK_RESOURCE, "")
+    }
+    if one_of(attr, List["data", "codebase", "manifest", "classid", "archive", "code"]) { return (AK_RESOURCE, "") }
+    if one_of(attr, List["href", "action", "formaction", "poster", "cite", "background", "longdesc", "usemap", "icon", "profile", "lowsrc", "dynsrc"]) {
+        return (AK_URL, "")
+    }
+    (AK_PLAIN, "")
+}
+
+/// Where the literal start `aux` of a URL attribute's value leaves the scheme question.
+fn url_phase(aux: List[u8]) -> u8 {
+    for i in 0..aux.len() {
+        let b = aux[i]
+        // a control byte, a space, a character reference or a non-ASCII byte before the point
+        // where the scheme is settled: browsers strip or decode these, so nothing is decided
+        if b <= 32 || b >= 127 || b == 38 { return PH_UNSAFE }
+        if b == 47 || b == 63 || b == 35 || b == 92 { return PH_SETTLED }
+        if b == 58 {
+            if i > 0 && escape.scheme_allowed(escape.sub(aux, 0, i)) { return PH_SETTLED }
+            return PH_UNSAFE
+        }
+    }
+    PH_PREFIX
+}
+
+fn is_host_byte(b: u8) -> bool { (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) || b == 46 || b == 45 }
+
+/// The same for a resource URL: settled only by a path on this origin (`/x`, `x/`, `?`, `#`)
+/// or by `https://host/`.
+fn resource_phase(aux: List[u8]) -> u8 {
+    if aux.len() == 0 { return PH_PREFIX }
+    for b in aux {
+        if b <= 32 || b >= 127 || b == 38 { return PH_UNSAFE }
+    }
+    if aux[0] == 47 || aux[0] == 92 {
+        if aux[0] == 92 { return PH_UNSAFE }
+        if aux.len() == 1 { return PH_PREFIX }
+        if aux[1] == 47 || aux[1] == 92 { return PH_UNSAFE }
+        return PH_SETTLED
+    }
+    for i in 0..aux.len() {
+        let b = aux[i]
+        if b == 47 || b == 63 || b == 35 { return PH_SETTLED }
+        if b == 92 { return PH_UNSAFE }
+        if b == 58 {
+            let want = "https://".bytes()
+            let mut j: usize = 0
+            while j < aux.len() && j < want.len() {
+                if lower(aux[j]) != want[j] { return PH_UNSAFE }
+                j += 1
+            }
+            if aux.len() <= want.len() { return PH_PREFIX }
+            let mut k = want.len()
+            while k < aux.len() {
+                if aux[k] == 47 {
+                    if k == want.len() { return PH_UNSAFE }
+                    return PH_SETTLED
+                }
+                if !is_host_byte(aux[k]) { return PH_UNSAFE }
+                k += 1
+            }
+            return PH_PREFIX
+        }
+    }
+    PH_PREFIX
+}
+
+fn end_value(inout st: State) {
+    st.mode = M_IN_TAG
+    st.attr = List.new()
+    st.ak = AK_PLAIN
+    st.phase = PH_START
+    st.aux = List.new()
+}
+
+fn name_done(inout st: State) {
+    if is(st.tag, "meta") && is(st.attr, "http-equiv") { st.flags = st.flags | F_HTTP_EQUIV }
+}
+
+/// The end of a tag (`>`): the content of a raw text element or of title/textarea begins, or
+/// text does.
+fn tag_end(inout st: State) -> Option[str] {
+    if (st.flags & F_HTTP_EQUIV) != 0 && (st.flags & F_DYNAMIC_CONTENT) != 0 {
+        return Some("a value in the content attribute of a <meta http-equiv> (it can redirect the page or set a policy)")
+    }
+    let closing = st.closing
+    let tag = st.tag.copy()
+    st = text_state()
+    if closing { return None }
+    if is(tag, "plaintext") { return Some("<plaintext> turns the rest of the page into text: it cannot be used in a template") }
+    if is_raw_tag(tag) {
+        st.mode = M_RAW
+        st.tag = tag
+    } else if is_rcdata_tag(tag) {
+        st.mode = M_RCDATA
+        st.tag = tag
+    }
+    None
+}
+
+fn is_prefix_of(a: List[u8], whole: List[u8]) -> bool {
+    if a.len() > whole.len() { return false }
+    for i in 0..a.len() {
+        if a[i] != whole[i] { return false }
+    }
+    true
+}
+
+/// One byte of the content of a raw text element or of title/textarea. `aux` is the end of
+/// the text so far that could still become the element's end tag (`<`, `</`, `</ti`; in a
+/// script also the start of `<!--`), in lower case; it is empty everywhere else, so two places
+/// in the content are the same place unless one of them is inside such a start.
+fn raw_feed(inout st: State, c: u8) -> Option[str] {
+    let mut pat: List[u8] = List.new()
+    pat.push(60)
+    pat.push(47)
+    for b in st.tag { pat.push(b) }
+    if st.aux == pat && (is_space(c) || c == 47 || c == 62) {
+        // the end tag has begun
+        let tag = st.tag.copy()
+        st = text_state()
+        st.mode = M_IN_TAG
+        st.tag = tag
+        st.closing = true
+        if c == 62 { return tag_end(inout st) }
+        return None
+    }
+    let script = st.mode == M_RAW && is(st.tag, "script")
+    st.aux.push(lower(c))
+    if script && is(st.aux, "<!--") {
+        return Some("`<!--` inside <script> changes where the script ends: write it another way (`<\\!--` in a string)")
+    }
+    while st.aux.len() > 0 && !is_prefix_of(st.aux, pat) && !(script && is_prefix_of(st.aux, "<!--".bytes())) {
+        st.aux = escape.sub(st.aux, 1, st.aux.len())
+    }
+    None
+}
+
+/// Whether the RCDATA text so far ends with the start of the element's end tag (`<`, `</`,
+/// `</ti`): a value there would decide whether the element ends.
+fn rc_partial(st: State) -> bool { st.aux.len() > 0 }
+
+fn url_literal(inout st: State, c: u8) -> Option[str] {
+    if st.ak != AK_URL && st.ak != AK_RESOURCE { return None }
+    if st.phase == PH_START || st.phase == PH_PREFIX {
+        st.aux.push(c)
+        st.phase = if st.ak == AK_URL { url_phase(st.aux) } else { resource_phase(st.aux) }
+        if st.phase != PH_PREFIX { st.aux = List.new() }
+        return None
+    }
+    if st.phase == PH_AFTER_VALUE {
+        if c == 47 || c == 63 || c == 35 {
+            st.phase = PH_SETTLED
+            return None
+        }
+        return Some("after a value at the start of a URL attribute, the text must begin with `/`, `?` or `#` (anything else could become part of the scheme)")
+    }
+    None
+}
+
+/// One byte of the template's own text. Some(message) when the HTML cannot be followed.
+fn feed(inout st: State, c: u8) -> Option[str] {
+    let m = st.mode
+    if m == M_TEXT {
+        if c == 60 { st.mode = M_TAG_OPEN }
+        return None
+    }
+    if m == M_TAG_OPEN {
+        if is_alpha(c) {
+            st.mode = M_TAG_NAME
+            st.tag = List.new()
+            st.tag.push(lower(c))
+            st.closing = false
+        } else if c == 47 {
+            st.mode = M_END_OPEN
+        } else if c == 33 {
+            st.mode = M_BANG
+            st.aux = List.new()
+        } else if c == 63 {
+            st.mode = M_DECL
+        } else if c != 60 {
+            st.mode = M_TEXT
+        }
+        return None
+    }
+    if m == M_END_OPEN {
+        if is_alpha(c) {
+            st.mode = M_TAG_NAME
+            st.tag = List.new()
+            st.tag.push(lower(c))
+            st.closing = true
+        } else if c == 62 {
+            st.mode = M_TEXT
+        } else {
+            st.mode = M_DECL
+        }
+        return None
+    }
+    if m == M_BANG {
+        // `<!--` starts a comment; anything else after `<!` runs to the next `>`
+        if c == 45 {
+            st.aux.push(c)
+            if st.aux.len() == 2 {
+                st.mode = M_COMMENT
+                st.aux = List.new()
+                st.aux.push(83)
+            }
+            return None
+        }
+        st.aux = List.new()
+        st.mode = if c == 62 { M_TEXT } else { M_DECL }
+        return None
+    }
+    if m == M_DECL {
+        if c == 62 { st.mode = M_TEXT }
+        return None
+    }
+    if m == M_COMMENT {
+        // `aux` is the last bytes of the comment, after an `S` for its start: `<!-->` and
+        // `<!--->` are whole comments, and `-->` or `--!>` ends one
+        st.aux.push(c)
+        if st.aux.len() > 5 { st.aux = escape.sub(st.aux, st.aux.len() - 5, st.aux.len()) }
+        if is(st.aux, "S>") || is(st.aux, "S->") || ends_with(st.aux, "-->") || ends_with(st.aux, "--!>") { st = text_state() }
+        return None
+    }
+    if m == M_RAW || m == M_RCDATA { return raw_feed(inout st, c) }
+    if m == M_TAG_NAME {
+        if is_space(c) || c == 47 {
+            st.mode = M_IN_TAG
+        } else if c == 62 {
+            return tag_end(inout st)
+        } else {
+            st.tag.push(lower(c))
+        }
+        return None
+    }
+    if m == M_IN_TAG || m == M_AFTER_NAME {
+        if is_space(c) { return None }
+        if c == 47 {
+            st.mode = M_IN_TAG
+            st.attr = List.new()
+            return None
+        }
+        if c == 62 { return tag_end(inout st) }
+        if c == 61 {
+            if m == M_AFTER_NAME {
+                st.mode = M_BEFORE_VALUE
+                return None
+            }
+            return Some("`=` without an attribute name before it")
+        }
+        if c == 34 || c == 39 || c == 60 { return Some("a quote or `<` where an attribute name should be: a quote is missing or unbalanced before this point") }
+        st.mode = M_ATTR_NAME
+        st.attr = List.new()
+        st.attr.push(lower(c))
+        return None
+    }
+    if m == M_STRICT {
+        if is_space(c) {
+            st.mode = M_IN_TAG
+            return None
+        }
+        if c == 62 { return tag_end(inout st) }
+        return Some("after a conditional attribute (`{{% end %}}` inside a tag) there must be white space or `>`")
+    }
+    if m == M_ATTR_NAME {
+        if is_space(c) {
+            name_done(inout st)
+            st.mode = M_AFTER_NAME
+        } else if c == 61 {
+            name_done(inout st)
+            st.mode = M_BEFORE_VALUE
+        } else if c == 62 {
+            name_done(inout st)
+            return tag_end(inout st)
+        } else if c == 47 {
+            name_done(inout st)
+            st.mode = M_IN_TAG
+            st.attr = List.new()
+        } else if c == 34 || c == 39 || c == 60 {
+            return Some("a quote or `<` in an attribute name: a quote is missing or unbalanced before this point")
+        } else {
+            st.attr.push(lower(c))
+        }
+        return None
+    }
+    if m == M_BEFORE_VALUE {
+        if is_space(c) { return None }
+        if c == 34 || c == 39 {
+            st.mode = if c == 34 { M_VALUE_DQ } else { M_VALUE_SQ }
+            let (k, why) = classify(st.tag, st.attr)
+            st.ak = k
+            st.phase = PH_START
+            st.aux = List.new()
+            return None
+        }
+        if c == 62 { return tag_end(inout st) }
+        if c == 60 || c == 61 || c == 96 { return Some("`<`, `=` or a backquote at the start of an unquoted attribute value") }
+        st.mode = M_VALUE_UNQ
+        return None
+    }
+    if m == M_VALUE_UNQ {
+        if is_space(c) {
+            end_value(inout st)
+            return None
+        }
+        if c == 62 { return tag_end(inout st) }
+        if c == 34 || c == 39 || c == 60 || c == 61 || c == 96 { return Some("a quote, `<`, `=` or a backquote in an unquoted attribute value") }
+        return None
+    }
+    if m == M_VALUE_DQ || m == M_VALUE_SQ {
+        let q: u8 = if m == M_VALUE_DQ { 34 } else { 39 }
+        if c == q {
+            end_value(inout st)
+            return None
+        }
+        return url_literal(inout st, c)
+    }
+    None
+}
+
+fn where_is(st: State) -> str {
+    let m = st.mode
+    if m == M_TEXT { return "text" }
+    if m == M_TAG_OPEN || m == M_END_OPEN { return "the start of a tag (after `<`)" }
+    if m == M_TAG_NAME { return "a tag name" }
+    if m == M_IN_TAG || m == M_STRICT { return "a tag, between attributes" }
+    if m == M_ATTR_NAME { return "an attribute name" }
+    if m == M_AFTER_NAME { return "a tag, after an attribute name" }
+    if m == M_BEFORE_VALUE { return "an attribute, after `=`" }
+    if m == M_VALUE_DQ || m == M_VALUE_SQ { return "a quoted attribute value" }
+    if m == M_VALUE_UNQ { return "an unquoted attribute value" }
+    if m == M_COMMENT { return "an HTML comment" }
+    if m == M_DECL || m == M_BANG { return "a `<!...>` or `<?...>` declaration" }
+    if m == M_RAW {
+        if is(st.tag, "script") { return "a <script> element" }
+        if is(st.tag, "style") { return "a <style> element" }
+        return "a raw text element (xmp, iframe, noembed, noframes)"
+    }
+    if m == M_RCDATA { return "a <title> or <textarea> element" }
+    "an unknown place"
+}
+
+/// How the value of `{{ .. }}` at `st` is escaped, or why there cannot be a value here. The
+/// state moves on for a URL attribute.
+fn print_ctx(inout st: State) -> Result[u8, String] {
+    let m = st.mode
+    if m == M_TEXT { return Ok(CTX_TEXT) }
+    if m == M_RCDATA {
+        if rc_partial(st) { return Err(String.from("a value right after `<` in a <title> or <textarea> could complete its end tag: write `&lt;`")) }
+        return Ok(CTX_TEXT)
+    }
+    if m == M_VALUE_DQ || m == M_VALUE_SQ {
+        let (k, why) = classify(st.tag, st.attr)
+        let mut name = String.from("")
+        match String.from_bytes(st.attr) {
+            Ok(s) => { name = s }
+            Err(_) => {}
+        }
+        if k == AK_REFUSED { return Err("a value cannot go in the attribute `{name}`: {why}") }
+        if k == AK_PLAIN { return Ok(CTX_ATTR) }
+        if k == AK_META_CONTENT {
+            st.flags = st.flags | F_DYNAMIC_CONTENT
+            return Ok(CTX_ATTR)
+        }
+        if st.phase == PH_SETTLED { return Ok(CTX_URL_PART) }
+        if st.phase == PH_AFTER_VALUE {
+            return Err("two values in a row at the start of the URL attribute `{name}`: the first is checked as a whole URL, and the second could change its scheme")
+        }
+        if st.phase == PH_UNSAFE {
+            if k == AK_RESOURCE {
+                return Err("a value cannot follow this text in `{name}`, which loads code or a document: the text before the value must be a path on this site (`/js/`, `img/`) or `https://host/`")
+            }
+            return Err("a value cannot follow this text in the URL attribute `{name}`: its scheme is not http, https, mailto or tel, or it has a space, a control character or a character reference before the scheme is settled")
+        }
+        if k == AK_RESOURCE {
+            if st.phase == PH_PREFIX && is(st.aux, "/") {
+                st.phase = PH_SETTLED
+                st.aux = List.new()
+                return Ok(CTX_URL_PART)
+            }
+            return Err("a value cannot start the attribute `{name}`, which loads code or a document: begin it with a path on this site (`/js/{{{{ name }}}}.js`) or with `https://host/`")
+        }
+        if st.phase == PH_START {
+            st.phase = PH_AFTER_VALUE
+            return Ok(CTX_URL)
+        }
+        return Err("a value cannot follow this text in the URL attribute `{name}`: begin the attribute with `/`, `?`, `#` or an allowed scheme (`https://host/`), so that the value cannot become part of the scheme")
+    }
+    let place = where_is(st)
+    if m == M_BEFORE_VALUE || m == M_VALUE_UNQ { return Err(String.from("a value in an unquoted attribute value cannot be made safe: put the attribute value in quotes")) }
+    Err("a value cannot go in {place}")
+}
+
+fn can_join(start: State, e: State) -> bool {
+    (start.mode == M_IN_TAG || start.mode == M_STRICT || start.mode == M_AFTER_NAME) && (e.mode == M_ATTR_NAME || e.mode == M_AFTER_NAME || e.mode == M_VALUE_UNQ || e.mode == M_IN_TAG || e.mode == M_STRICT) && start.tag == e.tag && start.closing == e.closing && start.flags == e.flags
+}
+
+fn needs_strict(start: State, e: State) -> bool {
+    start.mode == M_STRICT || e.mode == M_ATTR_NAME || e.mode == M_VALUE_UNQ || e.mode == M_STRICT
+}
+
+/// The place after a choice between two paths that began at `start` and ended at `a` and at
+/// `b` (`b` is `start` for a path that writes nothing); None when the two could be different
+/// places. Inside a tag, a path may add whole attributes: then only white space or `>` may
+/// follow.
+fn join2(start: State, a: State, b: State) -> Option[State] {
+    if a == b { return Some(a) }
+    let ja = a == start || can_join(start, a)
+    let jb = b == start || can_join(start, b)
+    if !ja || !jb { return None }
+    let mut out = start.copy()
+    out.attr = List.new()
+    out.ak = AK_PLAIN
+    out.phase = PH_START
+    out.aux = List.new()
+    out.mode = if needs_strict(start, a) || needs_strict(start, b) { M_STRICT } else { M_IN_TAG }
+    Some(out)
+}
+
+// ---------------------------------------------------------------- the parser
+
+type P = { name: String, src: String, i: usize, line: u32, col: u32, st: State, fors: List[String], depth: u32, blocks: List[String], parent: String, parent_line: u32, parent_col: u32 }
+
+/// How deep `{% if %}`, `{% for %}` and `{% block %}` may nest (an `{% else if %}` counts).
+const MAX_NESTING: u32 = 64
+
+const T_EOF: u8 = 0
+const T_END: u8 = 1
+const T_ELSE: u8 = 2
+
+type Body = { nodes: List[Node], term: u8, cond: Option[Cond], line: u32, col: u32 }
+
+type Tok = { kind: u8, text: String }
+
+const TK_WORD: u8 = 1
+const TK_STR: u8 = 2
+const TK_OP: u8 = 3
+
+fn err(p: P, line: u32, col: u32, msg: String) -> Error { Error(p.name.copy(), line, col, msg) }
+
+fn step(inout p: P) {
+    if p.src.byte(p.i) == 10 {
+        p.line += 1
+        p.col = 1
+    } else {
+        p.col += 1
+    }
+    p.i += 1
+}
+
+/// The text between the two-byte opener at `p.i` and the closer (`close` then `}`); `p` moves
+/// past the closer.
+fn read_tag(inout p: P, close: u8, what: str) -> Result[String, Error] {
+    let line = p.line
+    let col = p.col
+    step(inout p)
+    step(inout p)
+    let from = p.i
+    let n = p.src.len()
+    while p.i + 1 < n {
+        if p.src.byte(p.i) == close && p.src.byte(p.i + 1) == 125 {
+            let inner = p.src.slice(from, p.i)
+            step(inout p)
+            step(inout p)
+            return Ok(inner)
+        }
+        step(inout p)
+    }
+    Err(err(p, line, col, "{what} is not closed"))
+}
+
+fn is_word_byte(c: u8) -> bool { is_alpha(c) || (c >= 48 && c <= 57) || c == 95 || c == 46 }
+
+fn tokens(p: P, s: String, line: u32, col: u32) -> Result[List[Tok], Error] {
+    let mut out: List[Tok] = List.new()
+    let n = s.len()
+    let mut i: usize = 0
+    while i < n {
+        let c = s.byte(i)
+        if is_space(c) {
+            i += 1
+        } else if c == 34 || c == 39 {
+            let mut j = i + 1
+            while j < n && s.byte(j) != c { j += 1 }
+            if j >= n { return Err(err(p, line, col, String.from("a string in a tag is not closed"))) }
+            out.push(Tok(TK_STR, s.slice(i + 1, j)))
+            i = j + 1
+        } else if (c == 61 || c == 33) && i + 1 < n && s.byte(i + 1) == 61 {
+            out.push(Tok(TK_OP, s.slice(i, i + 2)))
+            i += 2
+        } else if is_word_byte(c) {
+            let mut j = i
+            while j < n && is_word_byte(s.byte(j)) { j += 1 }
+            out.push(Tok(TK_WORD, s.slice(i, j)))
+            i = j
+        } else {
+            if c >= 128 { return Err(err(p, line, col, String.from("a character that is not ASCII in a tag, outside a string"))) }
+            let mut shown = String.from("")
+            if c > 32 && c < 127 { shown.push_byte(c) }
+            return Err(err(p, line, col, "unexpected `{shown}` in a tag"))
+        }
+    }
+    Ok(out)
+}
+
+fn is_ident(s: String) -> bool {
+    if s.len() == 0 { return false }
+    let c = s.byte(0)
+    if !(is_alpha(c) || c == 95) { return false }
+    for i in 0..s.len() {
+        if s.byte(i) == 46 { return false }
+    }
+    true
+}
+
+fn parse_path(p: P, w: String, line: u32, col: u32) -> Result[Path, Error] {
+    let mut segs: List[String] = List.new()
+    if w == String.from(".") { return Ok(Path(segs, line, col)) }
+    let mut from: usize = 0
+    let n = w.len()
+    for i in 0..n + 1 {
+        if i == n || w.byte(i) == 46 {
+            let seg = w.slice(from, i)
+            if !is_ident(seg) { return Err(err(p, line, col, "`{w}` is not a name (`user.name`, or `.` for the data itself)")) }
+            segs.push(seg)
+            from = i + 1
+        }
+    }
+    if segs[0] == String.from("loop") {
+        if p.fors.len() == 0 { return Err(err(p, line, col, String.from("`loop` only exists inside {{% for %}}"))) }
+        let ok = segs.len() == 2 && (segs[1] == String.from("index") || segs[1] == String.from("first") || segs[1] == String.from("last"))
+        if !ok { return Err(err(p, line, col, String.from("`loop` has `loop.index` (from 1), `loop.first` and `loop.last`"))) }
+    }
+    Ok(Path(segs, line, col))
+}
+
+fn parse_cond(p: P, toks: List[Tok], from: usize, line: u32, col: u32) -> Result[Cond, Error] {
+    let mut i = from
+    let mut negate = false
+    if i < toks.len() && toks[i].kind == TK_WORD && toks[i].text == String.from("not") {
+        negate = true
+        i += 1
+    }
+    if i >= toks.len() || toks[i].kind != TK_WORD { return Err(err(p, line, col, String.from("a condition is `name`, `not name`, `name == \"text\"` or `name != \"text\"`"))) }
+    let path = parse_path(p, toks[i].text, line, col)?
+    i += 1
+    if i == toks.len() { return Ok(Cond(negate, path, 0, String.from(""))) }
+    if i + 2 == toks.len() && toks[i].kind == TK_OP && toks[i + 1].kind == TK_STR {
+        let cmp: u8 = if toks[i].text == String.from("==") { 1 } else { 2 }
+        return Ok(Cond(negate, path, cmp, toks[i + 1].text))
+    }
+    Err(err(p, line, col, String.from("a condition is `name`, `not name`, `name == \"text\"` or `name != \"text\"`")))
+}
+
+fn control_allowed(p: P, line: u32, col: u32, tag: str) -> Result[(), Error] {
+    let m = p.st.mode
+    if m == M_TEXT || m == M_IN_TAG || m == M_STRICT || m == M_AFTER_NAME || m == M_VALUE_DQ || m == M_VALUE_SQ { return Ok(()) }
+    if m == M_RCDATA && !rc_partial(p.st) { return Ok(()) }
+    let place = where_is(p.st)
+    Err(err(p, line, col, "{{% {tag} %}} cannot be used in {place}"))
+}
+
+fn text_only(p: P, line: u32, col: u32, tag: str) -> Result[(), Error] {
+    let m = p.st.mode
+    if m == M_TEXT || (m == M_RCDATA && !rc_partial(p.st)) { return Ok(()) }
+    let place = where_is(p.st)
+    Err(err(p, line, col, "{{% {tag} %}} can only be used in text, not in {place}"))
+}
+
+fn blank(s: String) -> bool {
+    for i in 0..s.len() {
+        if !is_space(s.byte(i)) { return false }
+    }
+    true
+}
+
+fn only_blank(nodes: List[Node]) -> bool {
+    for n in nodes {
+        match n {
+            Lit(t) => { if !blank(t) { return false } }
+            _ => { return false }
+        }
+    }
+    true
+}
+
+fn parse_print(inout p: P, inner: String, line: u32, col: u32) -> Result[Node, Error] {
+    let toks = tokens(p, inner, line, col)?
+    if toks.len() != 1 || toks[0].kind == TK_OP { return Err(err(p, line, col, String.from("`{{{{ }}}}` takes one name (`user.name`) or one string"))) }
+    let e: Expr = if toks[0].kind == TK_STR { Literal(toks[0].text) } else { PathExpr(parse_path(p, toks[0].text, line, col)?) }
+    match print_ctx(inout p.st) {
+        Ok(ctx) => Ok(Print(e, ctx, line, col))
+        Err(why) => Err(err(p, line, col, why))
+    }
+}
+
+fn parse_if(inout p: P, c: Cond, line: u32, col: u32) -> Result[Node, Error] {
+    let start = p.st.copy()
+    let b = parse_nodes(inout p)?
+    if b.term == T_EOF { return Err(err(p, line, col, String.from("{{% if %}} has no {{% end %}}"))) }
+    let e1 = p.st.copy()
+    let mut no: List[Node] = List.new()
+    let mut e2 = start.copy()
+    if b.term == T_ELSE {
+        p.st = start.copy()
+        match b.cond {
+            Some(c2) => {
+                if p.depth >= MAX_NESTING { return Err(err(p, b.line, b.col, String.from("tags are nested more than 64 deep"))) }
+                p.depth += 1
+                no.push(parse_if(inout p, c2, b.line, b.col)?)
+                p.depth -= 1
+            }
+            None => {
+                let b2 = parse_nodes(inout p)?
+                if b2.term == T_EOF { return Err(err(p, line, col, String.from("{{% if %}} has no {{% end %}}"))) }
+                if b2.term == T_ELSE { return Err(err(p, b2.line, b2.col, String.from("a second {{% else %}}"))) }
+                no = b2.nodes
+            }
+        }
+        e2 = p.st.copy()
+    }
+    match join2(start, e1, e2) {
+        Some(s) => { p.st = s }
+        None => {
+            let w0 = where_is(start)
+            let w1 = where_is(e1)
+            let w2 = where_is(e2)
+            if w0 == w1 && w1 == w2 {
+                return Err(err(p, line, col, "the branches of this {{% if %}} leave the HTML at different points of {w0} (another attribute, or another part of a URL), so what follows would be escaped for the wrong place: move the whole attribute into each branch"))
+            }
+            return Err(err(p, line, col, "the branches of this {{% if %}} leave the HTML in different places (it starts in {w0}; one branch ends in {w1}, the other in {w2}), so what follows would be escaped for the wrong place: move whole tags or whole attributes into each branch"))
+        }
+    }
+    Ok(If(c, b.nodes, no))
+}
+
+fn parse_for(inout p: P, name: String, list: Path, line: u32, col: u32) -> Result[Node, Error] {
+    let start = p.st.copy()
+    p.fors.push(name.copy())
+    let b = parse_nodes(inout p)?
+    let popped = p.fors.pop()
+    if b.term == T_EOF { return Err(err(p, line, col, String.from("{{% for %}} has no {{% end %}}"))) }
+    if !(p.st == start) {
+        let w0 = where_is(start)
+        let w1 = where_is(p.st)
+        return Err(err(p, line, col, "the body of this {{% for %}} starts in {w0} and ends in {w1}: it must end where it starts, because it is written any number of times"))
+    }
+    let mut empty: List[Node] = List.new()
+    if b.term == T_ELSE {
+        match b.cond {
+            Some(_) => { return Err(err(p, b.line, b.col, String.from("{{% else if %}} belongs to {{% if %}}; a {{% for %}} takes a plain {{% else %}}"))) }
+            None => {}
+        }
+        let b2 = parse_nodes(inout p)?
+        if b2.term == T_EOF { return Err(err(p, line, col, String.from("{{% for %}} has no {{% end %}}"))) }
+        if b2.term == T_ELSE { return Err(err(p, b2.line, b2.col, String.from("a second {{% else %}}"))) }
+        empty = b2.nodes
+        match join2(start, start, p.st) {
+            Some(s) => { p.st = s }
+            None => {
+                let w0 = where_is(start)
+                let w1 = where_is(p.st)
+                return Err(err(p, line, col, "the {{% else %}} of this {{% for %}} starts in {w0} and ends in {w1}: it must end where it starts"))
+            }
+        }
+    }
+    Ok(For(name, list, b.nodes, empty))
+}
+
+fn parse_control(inout p: P, inner: String, line: u32, col: u32, inout nodes: List[Node]) -> Result[Option[Body], Error] {
+    let toks = tokens(p, inner, line, col)?
+    if toks.len() == 0 || toks[0].kind != TK_WORD { return Err(err(p, line, col, String.from("an empty {{% %}} tag"))) }
+    let word = toks[0].text
+    if word == String.from("end") {
+        if toks.len() != 1 { return Err(err(p, line, col, String.from("{{% end %}} takes nothing"))) }
+        if p.depth == 0 { return Err(err(p, line, col, String.from("{{% end %}} without an open {{% if %}}, {{% for %}} or {{% block %}}"))) }
+        return Ok(Some(Body(List.new(), T_END, None, line, col)))
+    }
+    if word == String.from("else") {
+        if p.depth == 0 { return Err(err(p, line, col, String.from("{{% else %}} without an open {{% if %}} or {{% for %}}"))) }
+        if toks.len() == 1 { return Ok(Some(Body(List.new(), T_ELSE, None, line, col))) }
+        if toks[1].kind == TK_WORD && toks[1].text == String.from("if") {
+            let c = parse_cond(p, toks, 2, line, col)?
+            return Ok(Some(Body(List.new(), T_ELSE, Some(c), line, col)))
+        }
+        return Err(err(p, line, col, String.from("{{% else %}} takes nothing, or `if` and a condition")))
+    }
+    if p.depth >= MAX_NESTING && (word == String.from("if") || word == String.from("for") || word == String.from("block")) {
+        return Err(err(p, line, col, String.from("tags are nested more than 64 deep")))
+    }
+    if word == String.from("if") {
+        control_allowed(p, line, col, "if")?
+        let c = parse_cond(p, toks, 1, line, col)?
+        p.depth += 1
+        let node = parse_if(inout p, c, line, col)?
+        p.depth -= 1
+        nodes.push(node)
+        return Ok(None)
+    }
+    if word == String.from("for") {
+        control_allowed(p, line, col, "for")?
+        let ok = toks.len() == 4 && toks[1].kind == TK_WORD && toks[2].kind == TK_WORD && toks[2].text == String.from("in") && toks[3].kind == TK_WORD
+        if !ok { return Err(err(p, line, col, String.from("a loop is {{% for item in items %}}"))) }
+        let name = toks[1].text
+        if !is_ident(name) || name == String.from("loop") { return Err(err(p, line, col, "`{name}` cannot name a loop's item")) }
+        let list = parse_path(p, toks[3].text, line, col)?
+        p.depth += 1
+        let node = parse_for(inout p, name, list, line, col)?
+        p.depth -= 1
+        nodes.push(node)
+        return Ok(None)
+    }
+    if word == String.from("include") {
+        text_only(p, line, col, "include")?
+        let plain = toks.len() == 2 && toks[1].kind == TK_STR
+        let with = toks.len() == 4 && toks[1].kind == TK_STR && toks[2].kind == TK_WORD && toks[2].text == String.from("with") && toks[3].kind == TK_WORD
+        if !plain && !with { return Err(err(p, line, col, String.from("an include is {{% include \"name\" %}} or {{% include \"name\" with value %}}"))) }
+        let mut arg: Option[Path] = None
+        if with { arg = Some(parse_path(p, toks[3].text, line, col)?) }
+        nodes.push(Include(toks[1].text, arg, line, col))
+        return Ok(None)
+    }
+    if word == String.from("block") {
+        text_only(p, line, col, "block")?
+        if toks.len() != 2 || toks[1].kind != TK_WORD || !is_ident(toks[1].text) { return Err(err(p, line, col, String.from("a block is {{% block name %}}"))) }
+        let name = toks[1].text
+        if has_name(p.blocks, name) { return Err(err(p, line, col, "a second block named `{name}`")) }
+        p.blocks.push(name.copy())
+        let start = p.st.copy()
+        p.depth += 1
+        let b = parse_nodes(inout p)?
+        p.depth -= 1
+        if b.term == T_EOF { return Err(err(p, line, col, String.from("{{% block %}} has no {{% end %}}"))) }
+        if b.term == T_ELSE { return Err(err(p, b.line, b.col, String.from("{{% else %}} in a {{% block %}}"))) }
+        if !(p.st == start) {
+            let w1 = where_is(p.st)
+            return Err(err(p, line, col, "this {{% block %}} ends in {w1}: a block must end in the text it starts in, because another template can replace it"))
+        }
+        nodes.push(Block(name, b.nodes, line, col))
+        return Ok(None)
+    }
+    if word == String.from("extends") {
+        if toks.len() != 2 || toks[1].kind != TK_STR { return Err(err(p, line, col, String.from("a layout is named by {{% extends \"name\" %}}"))) }
+        if p.depth != 0 || p.parent.len() > 0 || !only_blank(nodes) { return Err(err(p, line, col, String.from("{{% extends %}} must be the first thing in a template, once"))) }
+        if toks[1].text.len() == 0 { return Err(err(p, line, col, String.from("{{% extends %}} needs a name"))) }
+        p.parent = toks[1].text
+        p.parent_line = line
+        p.parent_col = col
+        return Ok(None)
+    }
+    Err(err(p, line, col, "unknown tag `{word}` (the tags are if, else, for, end, include, block, extends)"))
+}
+
+/// Nodes up to the end of the text or up to the `{% end %}` or `{% else %}` that closes them.
+fn parse_nodes(inout p: P) -> Result[Body, Error] {
+    let mut nodes: List[Node] = List.new()
+    let mut lit = p.i
+    let n = p.src.len()
+    while p.i < n {
+        let c = p.src.byte(p.i)
+        if c == 123 && p.i + 1 < n {
+            let d = p.src.byte(p.i + 1)
+            if d == 123 || d == 37 || d == 35 {
+                if p.i > lit { nodes.push(Lit(p.src.slice(lit, p.i))) }
+                let line = p.line
+                let col = p.col
+                if d == 35 {
+                    let skipped = read_tag(inout p, 35, "the comment {{# #}}")?
+                    lit = p.i
+                    continue
+                }
+                if p.st.mode == M_RAW && d == 123 {
+                    if is(p.st.tag, "script") { return Err(err(p, line, col, String.from("a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own"))) }
+                    if is(p.st.tag, "style") { return Err(err(p, line, col, String.from("a value inside <style> cannot be made safe by this library: use a class or a quoted `data-` attribute"))) }
+                }
+                if p.st.mode == M_RAW {
+                    let place = where_is(p.st)
+                    return Err(err(p, line, col, "a template tag in {place}: template tags are not read there. Move the script or style to a file of its own"))
+                }
+                if d == 123 {
+                    let inner = read_tag(inout p, 125, "`{{{{`")?
+                    nodes.push(parse_print(inout p, inner, line, col)?)
+                    lit = p.i
+                    continue
+                }
+                let inner = read_tag(inout p, 37, "`{{%`")?
+                let done = parse_control(inout p, inner, line, col, inout nodes)?
+                lit = p.i
+                match done {
+                    Some(b) => { return Ok(Body(nodes, b.term, b.cond, b.line, b.col)) }
+                    None => {}
+                }
+                continue
+            }
+        }
+        match feed(inout p.st, c) {
+            Some(m) => { return Err(err(p, p.line, p.col, String.from(m))) }
+            None => {}
+        }
+        step(inout p)
+    }
+    if p.i > lit { nodes.push(Lit(p.src.slice(lit, p.i))) }
+    Ok(Body(nodes, T_EOF, None, p.line, p.col))
+}
+
+fn parse_unit(name: String, text: String) -> Result[Unit, Error] {
+    let mut p = P(name.copy(), text, 0, 1, 1, text_state(), List.new(), 0, List.new(), String.from(""), 0, 0)
+    let b = parse_nodes(inout p)?
+    if p.st.mode != M_TEXT {
+        let place = where_is(p.st)
+        return Err(err(p, p.line, p.col, "the template ends in {place}: a template must end in text"))
+    }
+    if p.parent.len() > 0 {
+        for n in b.nodes {
+            match n {
+                Lit(t) => { if !blank(t) { return Err(err(p, p.parent_line, p.parent_col, String.from("a template that extends a layout can only hold blocks: move the other content into a {{% block %}}"))) } }
+                Block(_, _, _, _) => {}
+                _ => { return Err(err(p, p.parent_line, p.parent_col, String.from("a template that extends a layout can only hold blocks: move the other content into a {{% block %}}"))) }
+            }
+        }
+    }
+    Ok(Unit(name, b.nodes, p.parent, p.parent_line, p.parent_col))
+}
+
+// ---------------------------------------------------------------- linking a set
+
+fn has_name(names: List[String], name: String) -> bool {
+    for n in names {
+        if n == name { return true }
+    }
+    false
+}
+
+fn has_index(xs: List[usize], x: usize) -> bool {
+    for y in xs {
+        if y == x { return true }
+    }
+    false
+}
+
+fn find_unit(units: List[Unit], name: String) -> Option[usize] {
+    for i in 0..units.len() {
+        if units[i].name == name { return Some(i) }
+    }
+    None
+}
+
+fn block_names(nodes: List[Node], inout out: List[String]) {
+    for n in nodes {
+        match n {
+            Block(name, body, _, _) => {
+                out.push(name.copy())
+                block_names(body, inout out)
+            }
+            If(_, yes, no) => {
+                block_names(yes, inout out)
+                block_names(no, inout out)
+            }
+            For(_, _, body, empty) => {
+                block_names(body, inout out)
+                block_names(empty, inout out)
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `nodes` with each block replaced by the block of that name in `over`, when there is one.
+fn replace_blocks(nodes: List[Node], over: List[Node]) -> List[Node] {
+    let mut out: List[Node] = List.new()
+    for n in nodes {
+        match n {
+            Block(name, body, line, col) => {
+                let mut found = false
+                for o in over {
+                    match o {
+                        Block(oname, obody, oline, ocol) => {
+                            if oname == name && !found {
+                                found = true
+                                out.push(Block(oname.copy(), obody.copy(), oline, ocol))
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if !found { out.push(Block(name.copy(), replace_blocks(body, over), line, col)) }
+            }
+            If(c, yes, no) => { out.push(If(c.copy(), replace_blocks(yes, over), replace_blocks(no, over))) }
+            For(name, list, body, empty) => { out.push(For(name.copy(), list.copy(), replace_blocks(body, over), replace_blocks(empty, over))) }
+            _ => { out.push(n.copy()) }
+        }
+    }
+    out
+}
+
+/// The nodes of unit `i` with its layouts applied; `seen` is the chain of templates being
+/// resolved (a template that extends itself, directly or not, is an error).
+fn resolved(units: List[Unit], i: usize, seen: List[usize]) -> Result[List[Node], Error] {
+    let u = units[i]
+    if u.parent.len() == 0 { return Ok(u.nodes.copy()) }
+    let at = Error(u.name.copy(), u.parent_line, u.parent_col, String.from(""))
+    let pi = match find_unit(units, u.parent) {
+        Some(x) => x
+        None => { return Err(Error(at.template, at.line, at.col, "no template named `{u.parent}` to extend")) }
+    }
+    if has_index(seen, pi) || pi == i { return Err(Error(at.template, at.line, at.col, "`{u.name}` extends itself through `{u.parent}`")) }
+    let mut chain = seen.copy()
+    chain.push(i)
+    let base = resolved(units, pi, chain)?
+    let mut have: List[String] = List.new()
+    block_names(base, inout have)
+    for n in u.nodes {
+        match n {
+            Block(name, _, line, col) => {
+                if !has_name(have, name) { return Err(Error(u.name.copy(), line, col, "the layout `{u.parent}` has no block named `{name}`")) }
+            }
+            _ => {}
+        }
+    }
+    Ok(replace_blocks(base, u.nodes))
+}
+
+fn check_includes(units: List[Unit], name: String, nodes: List[Node]) -> Result[(), Error] {
+    for n in nodes {
+        match n {
+            Include(target, _, line, col) => {
+                if find_unit(units, target).is_none() { return Err(Error(name.copy(), line, col, "no template named `{target}` to include")) }
+            }
+            Block(_, body, _, _) => { check_includes(units, name, body)? }
+            If(_, yes, no) => {
+                check_includes(units, name, yes)?
+                check_includes(units, name, no)?
+            }
+            For(_, _, body, empty) => {
+                check_includes(units, name, body)?
+                check_includes(units, name, empty)?
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Parses every source, checks the HTML places of every value, applies the layouts and
+/// resolves the includes. The first error stops it.
+pub fn compile(sources: List[Source]) -> Result[Set, Error] {
+    let mut units: List[Unit] = List.new()
+    for s in sources {
+        if s.name.len() == 0 { return Err(Error(String.from(""), 0, 0, String.from("a template needs a name"))) }
+        if find_unit(units, s.name).is_some() { return Err(Error(s.name.copy(), 0, 0, String.from("two templates have this name"))) }
+        units.push(parse_unit(s.name.copy(), s.text.copy())?)
+    }
+    let mut linked: List[Unit] = List.new()
+    for i in 0..units.len() {
+        let nodes = resolved(units, i, List.new())?
+        check_includes(units, units[i].name, nodes)?
+        linked.push(Unit(units[i].name.copy(), nodes, String.from(""), 0, 0))
+    }
+    Ok(Set(linked))
+}
+
+/// `compile`, or a trap with the error's text. For a `comptime` constant, where the trap is a
+/// compile error.
+pub fn must_compile(sources: List[Source]) -> Set {
+    match compile(sources) {
+        Ok(s) => s
+        Err(e) => {
+            panic(error_text(e))
+            Set(List.new())
+        }
+    }
+}
+
+/// Parses one template that includes and extends nothing.
+pub fn parse(text: String) -> Result[Template, Error] {
+    let mut srcs: List[Source] = List.new()
+    srcs.push(Source(String.from("main"), text))
+    match compile(srcs) {
+        Ok(s) => Ok(Template(s))
+        Err(e) => Err(Error(String.from(""), e.line, e.col, e.msg))
+    }
+}
+
+/// `parse`, or a trap with the error's text. For a `comptime` constant:
+/// `const PAGE: template.Template = comptime template.must_parse(embed("page.html"))`.
+pub fn must_parse(text: str) -> Template {
+    match parse(String.from(text)) {
+        Ok(t) => t
+        Err(e) => {
+            panic(error_text(e))
+            Template(Set(List.new()))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- checking against a type
+
+type Binding = { name: String, abs: List[String] }
+
+type Checker = { units: List[Unit], probe: fn(List[String]) -> Kind }
+
+fn show_path(p: Path) -> String {
+    if p.segs.len() == 0 { return String.from(".") }
+    let mut s = String.from("")
+    for i in 0..p.segs.len() {
+        if i > 0 { s.push_str(".") }
+        s.append(p.segs[i])
+    }
+    s
+}
+
+/// The kind of what `path` names, or the error. `loop.x` is a scalar.
+fn kind_of(ck: Checker, unit: String, path: Path, root: List[String], env: List[Binding]) -> Result[Kind, Error] {
+    let mut abs: List[String] = List.new()
+    let mut rest: usize = 0
+    if path.segs.len() > 0 {
+        let first = path.segs[0]
+        if first == String.from("loop") && env.len() > 0 { return Ok(KScalar) }
+        let mut found = false
+        let mut i = env.len()
+        while i > 0 && !found {
+            i -= 1
+            if env[i].name == first {
+                found = true
+                abs = env[i].abs.copy()
+                rest = 1
+            }
+        }
+        if !found { abs = root.copy() }
+    } else {
+        abs = root.copy()
+    }
+    let base = abs.len()
+    for i in rest..path.segs.len() { abs.push(path.segs[i].copy()) }
+    let f = ck.probe
+    match f(abs) {
+        KMissing(at) => {
+            let whole = show_path(path)
+            if at >= base && at < abs.len() {
+                let seg = abs[at]
+                return Err(Error(unit.copy(), path.line, path.col, "`{whole}`: the data has no field `{seg}` here"))
+            }
+            Err(Error(unit.copy(), path.line, path.col, "`{whole}`: the data has nothing at this name"))
+        }
+        k => Ok(k)
+    }
+}
+
+fn check_nodes(ck: Checker, unit: String, nodes: List[Node], root: List[String], env: List[Binding], depth: u32) -> Result[(), Error] {
+    for n in nodes {
+        match n {
+            Lit(_) => {}
+            Print(e, ctx, line, col) => {
+                match e {
+                    Literal(_) => {}
+                    PathExpr(path) => {
+                        let whole = show_path(path)
+                        match kind_of(ck, unit, path, root, env)? {
+                            KList => { return Err(Error(unit.copy(), line, col, "`{whole}` is a list: it cannot be printed (use {{% for %}})")) }
+                            KRecord => { return Err(Error(unit.copy(), line, col, "`{whole}` is a record: print one of its fields")) }
+                            KTrusted => {
+                                if ctx != CTX_TEXT { return Err(Error(unit.copy(), line, col, "`{whole}` is trusted HTML: it can only be printed in text, not in an attribute")) }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            If(c, yes, no) => {
+                let whole = show_path(c.path)
+                let k = kind_of(ck, unit, c.path, root, env)?
+                if c.cmp != 0 {
+                    match k {
+                        KScalar => {}
+                        KAny => {}
+                        _ => { return Err(Error(unit.copy(), c.path.line, c.path.col, "`{whole}` is compared with text, but it is not text, a number or an enum")) }
+                    }
+                }
+                check_nodes(ck, unit, yes, root, env, depth)?
+                check_nodes(ck, unit, no, root, env, depth)?
+            }
+            For(name, list, body, empty) => {
+                let whole = show_path(list)
+                match kind_of(ck, unit, list, root, env)? {
+                    KList => {}
+                    KAny => {}
+                    _ => { return Err(Error(unit.copy(), list.line, list.col, "`{whole}` is not a list: {{% for %}} needs one")) }
+                }
+                // the item's place in the data: the list's, then `[]`
+                let mut abs: List[String] = List.new()
+                let mut rest: usize = 0
+                let mut found = false
+                if list.segs.len() > 0 {
+                    let mut i = env.len()
+                    while i > 0 && !found {
+                        i -= 1
+                        if env[i].name == list.segs[0] {
+                            found = true
+                            abs = env[i].abs.copy()
+                            rest = 1
+                        }
+                    }
+                }
+                if !found { abs = root.copy() }
+                for i in rest..list.segs.len() { abs.push(list.segs[i].copy()) }
+                abs.push(String.from("[]"))
+                let mut inner = env.copy()
+                inner.push(Binding(name.copy(), abs))
+                check_nodes(ck, unit, body, root, inner, depth)?
+                check_nodes(ck, unit, empty, root, env, depth)?
+            }
+            Block(_, body, _, _) => { check_nodes(ck, unit, body, root, env, depth)? }
+            Include(target, with, line, col) => {
+                let mut new_root = root.copy()
+                match with {
+                    Some(path) => {
+                        let k = kind_of(ck, unit, path, root, env)?
+                        let mut rest: usize = 0
+                        let mut found = false
+                        if path.segs.len() > 0 {
+                            let mut i = env.len()
+                            while i > 0 && !found {
+                                i -= 1
+                                if env[i].name == path.segs[0] {
+                                    found = true
+                                    new_root = env[i].abs.copy()
+                                    rest = 1
+                                }
+                            }
+                        }
+                        for i in rest..path.segs.len() { new_root.push(path.segs[i].copy()) }
+                    }
+                    None => {}
+                }
+                // a template that includes itself is followed a few levels: its data repeats
+                if depth < MAX_CHECK_DEPTH {
+                    match find_unit(ck.units, target) {
+                        Some(ui) => { check_nodes(ck, ck.units[ui].name, ck.units[ui].nodes, new_root, List.new(), depth + 1)? }
+                        None => { return Err(Error(unit.copy(), line, col, "no template named `{target}` to include")) }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+const MAX_CHECK_DEPTH: u32 = 8
+
+/// Compares the template `name` of `set` (and what it includes) with the type `T`: every name
+/// must be a field `T` has, every `{% for %}` must go over a list, nothing but text, numbers,
+/// booleans, enums and `TrustedHtml` is printed, and `TrustedHtml` only in text.
+pub fn check_named[T: TemplateData](set: Set, name: str) -> Result[(), Error] {
+    let ui = match find_unit(set.units, String.from(name)) {
+        Some(i) => i
+        None => { return Err(Error(String.from(name), 0, 0, String.from("no template with this name"))) }
+    }
+    let ck = Checker(set.units, |path: List[String]| -> Kind { probe_of[T](path, 0) })
+    check_nodes(ck, set.units[ui].name, set.units[ui].nodes, List.new(), List.new(), 0)
+}
+
+/// `check_named` for a single template.
+pub fn check[T: TemplateData](t: Template) -> Result[(), Error] {
+    match check_named[T](t.set, "main") {
+        Ok(_) => Ok(())
+        Err(e) => Err(Error(String.from(""), e.line, e.col, e.msg))
+    }
+}
+
+/// `set` itself when `check_named[T](set, name)` finds nothing; a trap with the error's text
+/// otherwise. For a `comptime` constant, around `must_compile`, once per page:
+/// `comptime template.must_check_named[Page](template.must_compile(..), "page")`.
+/// (One constant, not two: in Eider 0.10 a second constant that reads a failed one stops the
+/// compiler without the error's text.)
+pub fn must_check_named[T: TemplateData](set: Set, name: str) -> Set {
+    match check_named[T](set, name) {
+        Ok(_) => {}
+        Err(e) => { panic(error_text(e)) }
+    }
+    set
+}
+
+/// `t` itself when `check[T](t)` finds nothing; a trap with the error's text otherwise:
+/// `comptime template.must_check[Page](template.must_parse(embed("page.html")))`.
+pub fn must_check[T: TemplateData](t: Template) -> Template {
+    match check[T](t) {
+        Ok(_) => {}
+        Err(e) => { panic(error_text(e)) }
+    }
+    t
+}
+
+// ---------------------------------------------------------------- rendering
+
+type Frame = { name: String, value: Value, index: usize, len: usize }
+
+type Scope = { root: Value, frames: List[Frame] }
+
+const MAX_INCLUDE_DEPTH: u32 = 64
+
+fn field_of(v: Value, seg: String) -> Result[Value, String] {
+    match v {
+        Record(fs) => {
+            for f in fs {
+                if f.name == seg { return Ok(f.value.copy()) }
+            }
+            Err("the data has no field `{seg}` here")
+        }
+        Null => Ok(Null)
+        _ => Err("`{seg}` is read from something that is not a record")
+    }
+}
+
+fn resolve(sc: Scope, path: Path) -> Result[Value, String] {
+    let mut v = sc.root.copy()
+    let mut rest: usize = 0
+    if path.segs.len() > 0 {
+        let first = path.segs[0]
+        if first == String.from("loop") && sc.frames.len() > 0 && path.segs.len() == 2 {
+            let f = sc.frames[sc.frames.len() - 1]
+            let what = path.segs[1]
+            if what == String.from("index") { return Ok(Int((f.index + 1) as i64)) }
+            if what == String.from("first") { return Ok(Bool(f.index == 0)) }
+            return Ok(Bool(f.index + 1 == f.len))
+        }
+        let mut i = sc.frames.len()
+        let mut found = false
+        while i > 0 && !found {
+            i -= 1
+            if sc.frames[i].name == first {
+                found = true
+                v = sc.frames[i].value.copy()
+                rest = 1
+            }
+        }
+    }
+    for i in rest..path.segs.len() {
+        v = field_of(v, path.segs[i])?
+    }
+    Ok(v)
+}
+
+fn truthy(v: Value) -> bool {
+    match v {
+        Null => false
+        Bool(b) => b
+        Int(n) => n != 0
+        Float(x) => x != 0.0
+        Text(s) => s.len() > 0
+        Trusted(s) => s.len() > 0
+        Items(xs) => xs.len() > 0
+        Record(_) => true
+    }
+}
+
+/// The text a printable value prints as; Err for a list or a record.
+fn scalar_text(v: Value) -> Result[String, String] {
+    match v {
+        Null => Ok(String.from(""))
+        Bool(b) => Ok(String.from(if b { "true" } else { "false" }))
+        Int(n) => Ok(String.from_int(n))
+        Float(x) => Ok("{x}")
+        Text(s) => Ok(s.copy())
+        Trusted(s) => Ok(s.copy())
+        Items(_) => Err(String.from("a list cannot be printed (use {{% for %}})"))
+        Record(_) => Err(String.from("a record cannot be printed: print one of its fields"))
+    }
+}
+
+fn emit(inout out: List[u8], ctx: u8, text: List[u8]) {
+    if ctx == CTX_URL {
+        let mut u: List[u8] = List.new()
+        if escape.url_into(inout u, text) {
+            escape.html_into(inout out, u)
+        } else {
+            escape.html_into(inout out, escape.UNSAFE_URL.bytes())
+        }
+    } else if ctx == CTX_URL_PART {
+        escape.url_part_into(inout out, text)
+    } else {
+        escape.html_into(inout out, text)
+    }
+}
+
+fn cond_holds(sc: Scope, c: Cond) -> Result[bool, String] {
+    let v = resolve(sc, c.path)?
+    let mut r = false
+    if c.cmp == 0 {
+        r = truthy(v)
+    } else {
+        let same = match v {
+            Null => false
+            Items(_) => false
+            Record(_) => false
+            Trusted(_) => false
+            other => scalar_text(other)? == c.lit
+        }
+        r = if c.cmp == 1 { same } else { !same }
+    }
+    Ok(if c.negate { !r } else { r })
+}
+
+fn render_nodes(set: Set, unit: String, nodes: List[Node], inout sc: Scope, inout out: List[u8], depth: u32) -> Result[(), Error] {
+    for n in nodes {
+        match n {
+            Lit(t) => { for b in t.bytes() { out.push(b) } }
+            Print(e, ctx, line, col) => {
+                match e {
+                    Literal(s) => { emit(inout out, ctx, s.bytes()) }
+                    PathExpr(path) => {
+                        let v = match resolve(sc, path) {
+                            Ok(x) => x
+                            Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
+                        }
+                        match v {
+                            Trusted(html) => {
+                                if ctx != CTX_TEXT { return Err(Error(unit.copy(), line, col, String.from("trusted HTML can only be printed in text, not in an attribute"))) }
+                                for b in html.bytes() { out.push(b) }
+                            }
+                            other => {
+                                match scalar_text(other) {
+                                    Ok(s) => { emit(inout out, ctx, s.bytes()) }
+                                    Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            If(c, yes, no) => {
+                let holds = match cond_holds(sc, c) {
+                    Ok(b) => b
+                    Err(m) => { return Err(Error(unit.copy(), c.path.line, c.path.col, m)) }
+                }
+                if holds { render_nodes(set, unit, yes, inout sc, inout out, depth)? } else { render_nodes(set, unit, no, inout sc, inout out, depth)? }
+            }
+            For(name, list, body, empty) => {
+                let v = match resolve(sc, list) {
+                    Ok(x) => x
+                    Err(m) => { return Err(Error(unit.copy(), list.line, list.col, m)) }
+                }
+                let items: List[Value] = match v {
+                    Items(xs) => xs
+                    Null => List.new()
+                    _ => { return Err(Error(unit.copy(), list.line, list.col, String.from("{{% for %}} needs a list"))) }
+                }
+                if items.len() == 0 {
+                    render_nodes(set, unit, empty, inout sc, inout out, depth)?
+                } else {
+                    for i in 0..items.len() {
+                        sc.frames.push(Frame(name.copy(), items[i].copy(), i, items.len()))
+                        let r = render_nodes(set, unit, body, inout sc, inout out, depth)
+                        let popped = sc.frames.pop()
+                        r?
+                    }
+                }
+            }
+            Block(_, body, _, _) => { render_nodes(set, unit, body, inout sc, inout out, depth)? }
+            Include(target, with, line, col) => {
+                if depth >= MAX_INCLUDE_DEPTH { return Err(Error(unit.copy(), line, col, String.from("includes are nested more than 64 deep (a template that includes itself without end?)"))) }
+                let root = match with {
+                    Some(path) => {
+                        match resolve(sc, path) {
+                            Ok(x) => x
+                            Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
+                        }
+                    }
+                    None => sc.root.copy()
+                }
+                match find_unit(set.units, target) {
+                    Some(ui) => {
+                        let mut inner = Scope(root, List.new())
+                        render_nodes(set, set.units[ui].name, set.units[ui].nodes, inout inner, inout out, depth + 1)?
+                    }
+                    None => { return Err(Error(unit.copy(), line, col, "no template named `{target}` to include")) }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn render_value(set: Set, name: String, v: Value) -> Result[String, Error] {
+    let ui = match find_unit(set.units, name) {
+        Some(i) => i
+        None => { return Err(Error(name.copy(), 0, 0, String.from("no template with this name"))) }
+    }
+    let mut out: List[u8] = List.new()
+    let mut sc = Scope(v, List.new())
+    render_nodes(set, set.units[ui].name, set.units[ui].nodes, inout sc, inout out, 0)?
+    match String.from_bytes(out) {
+        Ok(s) => Ok(s)
+        Err(_) => Err(Error(name.copy(), 0, 0, String.from("the output is not valid UTF-8")))
+    }
+}
+
+impl Set {
+    /// The template `name` written with `data`. An error means the data does not fit the
+    /// template (a missing field, a loop over something that is not a list): `check_named`
+    /// finds those before any data exists.
+    fn render[T: TemplateData](self, name: str, data: T) -> Result[String, Error] {
+        render_value(self, String.from(name), data.value())
+    }
+
+    /// The names of the templates in the set.
+    fn names(self) -> List[String] {
+        let mut out: List[String] = List.new()
+        for u in self.units { out.push(u.name.copy()) }
+        out
+    }
+}
+
+impl Template {
+    /// The template written with `data`.
+    fn render[T: TemplateData](self, data: T) -> Result[String, Error] {
+        match render_value(self.set, String.from("main"), data.value()) {
+            Ok(s) => Ok(s)
+            Err(e) => Err(Error(String.from(""), e.line, e.col, e.msg))
+        }
+    }
+}

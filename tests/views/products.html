@@ -1,0 +1,15 @@
+{# The product list: a page in the shop's layout. #}
+{% extends "layout" %}
+{% block title %}{{ heading }} - Shop{% end %}
+{% block main %}
+<h1>{{ heading }}</h1>
+{% if note %}<div class="note">{{ note }}</div>{% end %}
+<ul>
+{% for p in products %}
+  {% include "product" with p %}
+{% else %}
+  <li>No products.</li>
+{% end %}
+</ul>
+<form action="/search" method="get"><input name="q" value="{{ query }}" {% if products %}autofocus{% end %}></form>
+{% end %}

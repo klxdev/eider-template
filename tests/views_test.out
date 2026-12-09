@@ -1,0 +1,74 @@
+["layout", "nav", "products", "product"]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tea &amp; cake - Shop</title>
+<link rel="stylesheet" href="/css/dark.css">
+</head>
+<body class="admin">
+<nav><a href="/users/7" title="Ada &lt;admin&gt;">Ada &lt;admin&gt;</a> <a href="/admin">admin</a>
+</nav>
+<main>
+
+<h1>Tea &amp; cake</h1>
+<div class="note">2 for 1 on &lt;b&gt;Fridays&lt;/b&gt;</div>
+<ul>
+
+  <li class="product Available" data-id="1">
+    <a href="/p/1?ref=list&amp;x=%221%22">Tea &lt;green&gt;</a>
+    <img src="/img/tea%201.png" alt="Tea &lt;green&gt;">
+    <b>4.5</b>
+    <span class="tag first">1. hot</span>, <span class="tag">2. a&amp;b</span>
+    <em>Fresh</em> leaves
+  </li>
+
+
+  <li class="product Sold" data-id="2">
+    <a href="#unsafe-url">&#34;Cake&#34;</a>
+    <img src="/img/..%2F..%2Fetc%2Fpasswd" alt="&#34;Cake&#34;">
+    <s>12.0</s>
+    
+    
+  </li>
+
+
+</ul>
+<form action="/search" method="get"><input name="q" value="&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;" autofocus></form>
+
+</main>
+<footer>&copy; Shop</footer>
+</body>
+</html>
+
+----
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nothing - Shop</title>
+<link rel="stylesheet" href="/css/light%2F..%2Fx.css">
+</head>
+<body class="member">
+<nav><a href="/users/8" title="Bob">Bob</a>
+</nav>
+<main>
+
+<h1>Nothing</h1>
+
+<ul>
+
+  <li>No products.</li>
+
+</ul>
+<form action="/search" method="get"><input name="q" value="" ></form>
+
+</main>
+<footer>&copy; Shop</footer>
+</body>
+</html>
+
+----
+<a href="/users/9" title="Eve">Eve</a>
+
+missing: no template with this name

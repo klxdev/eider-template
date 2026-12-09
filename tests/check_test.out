@@ -1,0 +1,37 @@
+-- fits
+fields: ok
+loop and nested fields: ok
+through an option: ok
+loop through an option: ok
+trusted html in text: ok
+conditions: ok
+any key of a map: ok
+anything below a Value: ok
+loop variables: ok
+shadowing: ok
+the data itself in a condition: ok
+-- does not fit
+unknown field: 2:4: `titel`: the data has no field `titel` here
+unknown nested field: 1:1: `featured.author.nme`: the data has no field `nme` here
+unknown field of a loop item: 1:24: `p.name`: the data has no field `name` here
+field of text: 1:1: `title.length`: the data has no field `length` here
+field of a list: 1:1: `posts.title`: the data has no field `title` here
+item used outside its loop: 1:30: `p.title`: the data has no field `p` here
+printing a list: 1:1: `posts` is a list: it cannot be printed (use {% for %})
+printing a record: 1:1: `featured` is a record: print one of its fields
+printing the data itself: 1:1: `.` is a record: print one of its fields
+loop over text: 1:1: `title` is not a list: {% for %} needs one
+loop over a record: 1:1: `featured` is not a list: {% for %} needs one
+trusted html in an attribute: 1:33: `p.body` is trusted HTML: it can only be printed in text, not in an attribute
+trusted html in a URL: 1:10: `featured.body` is trusted HTML: it can only be printed in text, not in an attribute
+comparing a list: 1:1: `posts` is compared with text, but it is not text, a number or an enum
+comparing trusted html: 1:1: `featured.body` is compared with text, but it is not text, a number or an enum
+unknown field in a condition: 1:15: `nope`: the data has no field `nope` here
+unknown field in an else branch: 1:31: `nope`: the data has no field `nope` here
+-- sets
+includes with their own data: ok
+error inside an included template: author:2:1: `nam`: the data has no field `nam` here
+include without `with` gets the page's data: post:1:21: `author`: the data has no field `author` here
+include with something that is not there: page:1:1: `latest`: the data has no field `latest` here
+layout: page:1:37: `cnt`: the data has no field `cnt` here
+unknown template: page: no template with this name

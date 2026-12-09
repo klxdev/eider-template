@@ -1,0 +1,10 @@
+<h1>{{ title }}</h1>
+{% if note %}<p class="note">{{ note }}</p>{% end %}
+<ul>
+{% for link in links %}
+  <li><a href="{{ link.url }}" title="{{ link.label }}">{{ loop.index }}. {{ link.label }}</a></li>
+{% else %}
+  <li>No links.</li>
+{% end %}
+</ul>
+<a href="/search?q={{ title }}">Search for this title</a>

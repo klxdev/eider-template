@@ -1,0 +1,229 @@
+// An XSS corpus: every payload is written through every place a value may go, and the part
+// of the output that came from the payload is checked against what that place allows:
+//
+//   text, attribute   no `<`, `>`, `"`, `'` or backquote: the payload cannot end the text
+//                     node or the quoted value, and cannot start a tag
+//   URL               the same, and the URL a browser would read (leading control bytes and
+//                     spaces stripped, tabs and newlines removed, character references
+//                     decoded) is relative or has the scheme http, https, mailto or tel
+//   URL part          only unreserved bytes and %XX escapes
+//
+// Each line is: place, payload number, `safe` or `UNSAFE`, and the output. The .out file is
+// the golden output; a line that says UNSAFE is a bug.
+
+import template
+import template.escape
+
+@[derive(TemplateData)]
+type D = { v: String }
+
+type Place = { name: str, t: template.Template, before: str, after: str, kind: u8 }
+
+const K_TEXT: u8 = 1
+const K_URL: u8 = 2
+const K_PART: u8 = 3
+
+fn place(name: str, kind: u8, before: str, after: str) -> Place {
+    let mut src = String.from(before)
+    src.push_str("{{{{ v }}}}")
+    src.push_str(after)
+    Place(name, template.parse(src).unwrap(), before, after, kind)
+}
+
+fn has_any(s: String, set: str) -> bool {
+    for i in 0..s.len() {
+        for j in 0..set.len() {
+            if s.byte(i) == set.byte(j) { return true }
+        }
+    }
+    false
+}
+
+fn lower(b: u8) -> u8 { if b >= 65 && b <= 90 { b + 32 } else { b } }
+
+/// `s` with the character references the escaper writes turned back into their characters:
+/// what the browser hands to its URL parser.
+fn decode(s: String) -> List[u8] {
+    let mut out: List[u8] = List.new()
+    let b = s.bytes()
+    let refs = ["&amp;", "&lt;", "&gt;", "&#34;", "&#39;", "&#96;"]
+    let chars: [u8; 6] = [38, 60, 62, 34, 39, 96]
+    let mut i: usize = 0
+    while i < b.len() {
+        let mut hit = false
+        let nrefs: usize = 6
+        for k in 0..nrefs {
+            let r = refs[k].bytes()
+            if !hit && i + r.len() <= b.len() && b.slice(i, i + r.len()) == r {
+                out.push(chars[k])
+                i += r.len()
+                hit = true
+            }
+        }
+        if !hit {
+            out.push(b[i])
+            i += 1
+        }
+    }
+    out
+}
+
+/// Whether a browser would read the attribute value `s` as a relative URL or one with an
+/// allowed scheme. Written apart from the library's own check.
+fn browser_url_ok(s: String) -> bool {
+    let d = decode(s)
+    let mut u: List[u8] = List.new()
+    let mut started = false
+    for b in d {
+        if !started && b <= 32 { continue }
+        started = true
+        if b == 9 || b == 10 || b == 13 { continue }
+        u.push(lower(b))
+    }
+    let mut scheme: List[u8] = List.new()
+    for b in u {
+        if b == 58 {
+            return scheme == "http".bytes() || scheme == "https".bytes() || scheme == "mailto".bytes() || scheme == "tel".bytes()
+        }
+        let schemey = (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 43 || b == 45 || b == 46
+        if !schemey { return true }
+        scheme.push(b)
+    }
+    true
+}
+
+fn part_ok(s: String) -> bool {
+    let mut i: usize = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        let unreserved = (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 45 || b == 46 || b == 95 || b == 126
+        if b == 37 {
+            if i + 2 >= s.len() { return false }
+            i += 3
+        } else if unreserved {
+            i += 1
+        } else {
+            return false
+        }
+    }
+    true
+}
+
+fn run(p: Place, n: usize, payload: String, inout bad: usize) uses io {
+    let out = match p.t.render(D(payload)) {
+        Ok(s) => s
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{p.name} {n}: ERROR {m}")
+            bad += 1
+            return
+        }
+    }
+    let b = p.before.len()
+    let a = p.after.len()
+    let mut ok = out.len() >= a + b && out.slice(0, b) == String.from(p.before) && out.slice(out.len() - a, out.len()) == String.from(p.after)
+    let mut mid = String.from("")
+    if ok {
+        mid = out.slice(b, out.len() - a)
+        if has_any(mid, "<>\"'`") { ok = false }
+        if p.kind == K_URL && !browser_url_ok(mid) { ok = false }
+        if p.kind == K_PART && !part_ok(mid) { ok = false }
+    }
+    if !ok { bad += 1 }
+    let verdict = if ok { "safe" } else { "UNSAFE" }
+    print("{p.name} {n}: {verdict} {out}")
+}
+
+fn main() uses io {
+    let mut payloads: List[String] = List.new()
+    let raw = [
+        r#"<script>alert(1)</script>"#,
+        r#"</p><script>alert(1)</script>"#,
+        r#"<img src=x onerror=alert(1)>"#,
+        r#"<svg/onload=alert(1)>"#,
+        r#""><script>alert(1)</script>"#,
+        r#"'><script>alert(1)</script>"#,
+        r#"" onmouseover="alert(1)"#,
+        r#"' onmouseover='alert(1)"#,
+        r#"" autofocus onfocus=alert(1) x=""#,
+        r#"`onmouseover=alert(1)"#,
+        r#"x onmouseover=alert(1)"#,
+        r#"</title><script>alert(1)</script>"#,
+        r#"</textarea><script>alert(1)</script>"#,
+        r#"</TEXTAREA ><img src=x onerror=alert(1)>"#,
+        r#"--><script>alert(1)</script>"#,
+        r#"]]><script>alert(1)</script>"#,
+        r#"&lt;script&gt;alert(1)&lt;/script&gt;"#,
+        r#"&#60;script&#62;"#,
+        r#"&quot; onmouseover=&quot;alert(1)"#,
+        r#"javascript:alert(1)"#,
+        r#"JaVaScRiPt:alert(1)"#,
+        r#" javascript:alert(1)"#,
+        r#"javascript&colon;alert(1)"#,
+        r#"javascript&#58;alert(1)"#,
+        r#"&#106;avascript:alert(1)"#,
+        r#"javascript://example.com/%0Aalert(1)"#,
+        r#"data:text/html,<script>alert(1)</script>"#,
+        r#"data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=="#,
+        r#"vbscript:msgbox(1)"#,
+        r#"file:///etc/passwd"#,
+        r#"blob:https://example.com/1"#,
+        r#"//evil.example/x"#,
+        r#"\\evil.example\x"#,
+        r#"/\evil.example"#,
+        r#"https://example.com/a?b=1&c=<2>#"frag""#,
+        r#"http://example.com/ a b"#,
+        r#"mailto:a@example.com?subject=<hi>"#,
+        r#"tel:+1-555-0100"#,
+        r#"/path/to?x=1&y='2'"#,
+        r#"page.html"#,
+        r#"?next=javascript:alert(1)"#,
+        r#"#"onclick="alert(1)"#,
+        r#"x:y"#,
+        r#":javascript:alert(1)"#,
+        r#"{{ v }}{% if v %}"#,
+        r#"../../etc/passwd"#,
+        r#"a/b?c=d&e=f#g"#,
+        r#"%22%3E%3Cscript%3E"#,
+        r#"ünïcödé <b>"#,
+    ]
+    for r in raw { payloads.push(String.from(r)) }
+    // control characters inside and before a scheme
+    payloads.push(String.from("java\tscript:alert(1)"))
+    payloads.push(String.from("java\nscript:alert(1)"))
+    payloads.push(String.from("java\rscript:alert(1)"))
+    payloads.push(String.from("\tjavascript:alert(1)"))
+    payloads.push(String.from("\njavascript:alert(1)"))
+    payloads.push(String.from("\u{1}javascript:alert(1)"))
+    payloads.push(String.from("\u{1f}javascript:alert(1)"))
+    payloads.push(String.from("javascript\u{b}:alert(1)"))
+    payloads.push(String.from("\u{a0}javascript:alert(1)"))
+    payloads.push(String.from("line one\nline two\ttab"))
+    payloads.push(String.from(""))
+
+    let places = [
+        place("text", K_TEXT, "<p>", "</p>"),
+        place("title", K_TEXT, "<title>", "</title>"),
+        place("textarea", K_TEXT, "<textarea>", "</textarea>"),
+        place("attr-dq", K_TEXT, "<p title=\"", "\">x</p>"),
+        place("attr-sq", K_TEXT, "<p title='", "'>x</p>"),
+        place("href", K_URL, "<a href=\"", "\">x</a>"),
+        place("href-sq", K_URL, "<a href='", "'>x</a>"),
+        place("img-src", K_URL, "<img src=\"", "\" alt=\"\">"),
+        place("action", K_URL, "<form action=\"", "\"></form>"),
+        place("href-then-path", K_URL, "<a href=\"", "/edit\">x</a>"),
+        place("url-path", K_PART, "<a href=\"/u/", "\">x</a>"),
+        place("url-query", K_PART, "<a href=\"/s?q=", "\">x</a>"),
+        place("script-src", K_PART, "<script src=\"/js/", "\"></script>"),
+        place("mailto", K_PART, "<a href=\"mailto:", "\">x</a>"),
+    ]
+    let mut bad: usize = 0
+    let mut total: usize = 0
+    for p in places {
+        for i in 0..payloads.len() {
+            run(p, i + 1, payloads[i].copy(), inout bad)
+            total += 1
+        }
+    }
+    print("{total} cases, {bad} unsafe")
+}
