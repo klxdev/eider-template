@@ -72,13 +72,13 @@ The same value is written four ways: as text (`&lt;today&gt;`), in a quoted attr
 With `{{ titel }}` in the file, the build stops:
 
 ```text
-error[E0807]: comptime evaluation of `PAGE` failed: eider: runtime error: 1:5: `titel`: the data has no field `titel` here (template/template.ei:1580)
+error[E0807]: comptime evaluation of `PAGE` failed: eider: runtime error: 1:5: `titel`: the data has no field `titel` here (template/template.ei:1592)
 ```
 
 and with `<a onclick="go('{{ title }}')">`:
 
 ```text
-error[E0807]: comptime evaluation of `PAGE` failed: eider: runtime error: 1:17: a value cannot go in the attribute `onclick`: an event-handler attribute runs its value as script (template/template.ei:1382)
+error[E0807]: comptime evaluation of `PAGE` failed: eider: runtime error: 1:17: a value cannot go in the attribute `onclick`: an event-handler attribute runs its value as script (template/template.ei:1394)
 ```
 
 ## Compile time or run time
@@ -273,7 +273,7 @@ Filters and expressions; `{% elif %}` (write `{% else if %}`); `{{ super }}` in 
 ## Toolchain notes (Eider 0.10.2)
 
 - Wrap the check around the parse in **one** constant (`must_check[T](must_parse(..))`), as above. With two constants, when the first fails the compiler stops with `index out of bounds (eiderc/interp.ei:415)` instead of printing the template's error (a compiler bug: a `comptime` constant that reads a failed structured one).
-- The line number at the end of a compile-time message (`template/template.ei:1580`) is the place of the trap in this library, not in the template; the template's place is the `line:col:` at the start of the message.
+- The line number at the end of a compile-time message (`template/template.ei:1592`) is the place of the trap in this library, not in the template; the template's place is the `line:col:` at the start of the message.
 
 ## Using it
 
