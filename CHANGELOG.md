@@ -3,6 +3,49 @@
 eider-template's versions (semver). Before 1.0 the MAJOR.MINOR is the Eider toolchain's it goes
 with (`eider` in eider.toml), the PATCH its own.
 
+## 0.10.2
+
+Fewer refusals after `<svg>` and `<math>`. No security fix: 0.10.1 is not known to write an
+unsafe page. Every template that 0.10.1 parses is parsed and written byte for byte as
+before; templates it refused may now parse.
+
+### Changed
+
+- **HTML elements inside `<svg>` and `<math>` are followed.** 0.10.1 gave up knowing whether
+  a place is inside `<svg>` at the first element in a `<foreignObject>`, `<desc>`, `<title>`
+  or MathML text element, at the first HTML tag that ends an `<svg>` (`<p>`, `<br>`, `<img>`)
+  and at the first end tag that closes nothing, and from there refused every value in a
+  `<script>` or `<style>` to the end of the template, and every value after a `<title>` or
+  `<textarea>` with a tag in it. So a page with
+  `<svg><foreignObject><div>label</div></foreignObject></svg>` and a `<script>` with a value
+  further down did not parse. Now the parser keeps the open elements as the HTML standard's
+  tree builder does: HTML elements in `<foreignObject>`, `<desc>`, `<title>`, `<mi>`, `<mo>`,
+  `<mn>`, `<ms>` and `<mtext>` with their own rules (what a `<p>`, an `<li>`, a heading or
+  an end tag closes), `<svg>` and `<math>` nested in them, the tags that end an `<svg>`
+  (with `<font>` by its attributes), and end tags that close nothing. README: What is
+  followed in `<svg>` and `<math>`, which also lists what is still not followed (tables,
+  forms, `<select>`, `<template>`, `<noscript>` in such content; a formatting element such
+  as `<b>` left open across a block; `<annotation-xml>`; an end tag in `<svg>` with an HTML
+  element's name that closes nothing; an `<svg>` opened in one `{% if %}` and closed in
+  another).
+- A set that is refused when it is followed this way is read once more the way 0.10.1 read
+  it, and accepted when that parses: where 0.10.1 did not follow the place it read
+  `<title>` as text and `<![CDATA[` as a declaration, and so parsed some templates whose
+  text there is not markup (`<svg><g></x><title>a <b "c</title>`). They still parse.
+- A `<script>` or `<style>` in the HTML content of a `<foreignObject>`, `<desc>` or `<title>`
+  of SVG takes values (`<svg><title><script>var v = {{ a }};</script></title></svg>`); 0.10.1
+  refused them.
+
+### Tests
+
+- `tests/pages_test.ei`: 48 ordinary pages (icons with `<title>` and `<desc>`, sprites,
+  charts, `<foreignObject>` labels, MathML, `<noscript>`, `<select>`, layouts, partials),
+  each with a script that takes values. All render; 0.10.1 refused five.
+- `tests/document_test.ei`: the newly followed shapes and those still refused.
+- `tests/structure_test.ei`: its reader follows the same rules of HTML (written apart from
+  the library), and 18000 more templates: every combination of a place in `<svg>` or
+  `<math>`, HTML content, end tags and a value.
+
 ## 0.10.1
 
 Security fixes and additions (eider-lang #277). A template that parsed with 0.10.0 parses and

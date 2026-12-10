@@ -1,0 +1,117 @@
+// Ordinary pages: 48 templates of the kind sites are made of (inline icons with <title> and
+// <desc>, sprites, charts drawn in a loop, <foreignObject> labels, MathML, <noscript>
+// fallbacks, <select> lists, layouts and partials), each followed by a <script> that takes
+// values. Every one of them must parse, and render with each value escaped for its place;
+// a line is `ok`, the page's name and what it renders with the data below (or the error).
+// 0.10.1 refused five of them (14, 15, 28, 41 and 54: HTML elements in <foreignObject>,
+// <desc> and <mtext>, then the page's script).
+
+import template
+
+const HEAD: str = r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{{a}} - Site</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css/site.css">"#
+const FOOT: str = r#"<script>window.DATA = {{r}}; var user = "{{a}}";</script></body></html>"#
+
+fn unit(name: str, parts: List[str]) -> template.Source {
+    let mut s = String.from("")
+    for p in parts { s.push_str(p) }
+    template.Source(String.from(name), s)
+}
+
+fn data() -> template.Value {
+    let a = String.from(r#"</script><img src=x onerror="pwn(1)">"#)
+    let b = String.from(r#"Tom & "Jerry" <b>"#)
+    let mut l: List[template.Value] = List.new()
+    l.push(template.Text(a.copy()))
+    l.push(template.Text(b.copy()))
+    let mut r: List[template.Field] = List.new()
+    r.push(template.Field(String.from("k"), template.Text(a.copy())))
+    r.push(template.Field(b.copy(), template.Text(String.from("red"))))
+    let mut f: List[template.Field] = List.new()
+    f.push(template.Field(String.from("a"), template.Text(a)))
+    f.push(template.Field(String.from("b"), template.Text(b)))
+    f.push(template.Field(String.from("c"), template.Text(String.from("red"))))
+    f.push(template.Field(String.from("n"), template.Int(-7)))
+    f.push(template.Field(String.from("z"), template.Null))
+    f.push(template.Field(String.from("t"), template.Bool(true)))
+    f.push(template.Field(String.from("f"), template.Float(1.5)))
+    f.push(template.Field(String.from("e"), template.Text(String.from(""))))
+    f.push(template.Field(String.from("l"), template.Items(l)))
+    f.push(template.Field(String.from("r"), template.Record(r)))
+    template.Record(f)
+}
+
+type Count = { ok: i64, refused: i64 }
+
+fn page(inout n: Count, name: str, units: List[template.Source]) uses io {
+    match template.compile(units) {
+        Ok(set) => {
+            match set.render("main", data()) {
+                Ok(out) => {
+                    n.ok += 1
+                    print("ok {name}: {out}")
+                }
+                Err(e) => {
+                    n.refused += 1
+                    print("RENDER {name}: {template.error_text(e)}")
+                }
+            }
+        }
+        Err(e) => {
+            n.refused += 1
+            print("REFUSED {name}: {template.error_text(e)}")
+        }
+    }
+}
+
+fn main() uses io {
+    let mut n = Count(0, 0)
+    page(inout n, "01 page with inline svg icon + title", List[unit("main", List[HEAD, r#"</head><body><nav><a href="/"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-labelledby="t1" role="img"><title id="t1">{{a}}</title><path d="M3 12l9-9 9 9"/></svg> Home</a></nav><main><h1>{{b}}</h1></main>"#, FOOT])])
+    page(inout n, "02 svg icon with title+desc, fill from data", List[unit("main", List[HEAD, r#"</head><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>{{a}}</title><desc>{{b}}</desc><circle cx="5" cy="5" r="4" fill="{{c}}" stroke="currentColor"/></svg>"#, FOOT])])
+    page(inout n, "03 sprite use", List[unit("main", List[HEAD, r##"</head><body><button type="button" title="{{a}}"><svg class="i"><use href="#icon-{{b}}"></use></svg></button><button><svg class="i"><use xlink:href="/sprite.svg#{{b}}"/></svg></button>"##, FOOT])])
+    page(inout n, "04 GTM noscript iframe", List[unit("main", List[HEAD, r#"</head><body><!-- Google Tag Manager (noscript) --><noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-{{a}}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript><!-- End Google Tag Manager (noscript) --><p>{{b}}</p>"#, FOOT])])
+    page(inout n, "05 noscript message with link", List[unit("main", List[HEAD, r#"</head><body><noscript><p class="warn">Please enable JavaScript. <a href="{{a}}">Help</a> for {{b}}</p></noscript><div id="app" data-user="{{a}}"></div>"#, FOOT])])
+    page(inout n, "06 head noscript style", List[unit("main", List[HEAD, r#"<noscript><style>.js-only { display: none }</style></noscript><style>body { color: {{a}} }</style></head><body><p>{{b}}</p>"#, FOOT])])
+    page(inout n, "07 head noscript link + meta refresh", List[unit("main", List[HEAD, r#"<noscript><link rel="stylesheet" href="/css/nojs.css"><meta http-equiv="refresh" content="0;url=/nojs"></noscript></head><body><p>{{a}}</p>"#, FOOT])])
+    page(inout n, "08 pixel noscript img", List[unit("main", List[HEAD, r#"</head><body><noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id={{a}}&amp;ev=PageView&amp;noscript=1"/></noscript><p>{{b}}</p>"#, FOOT])])
+    page(inout n, "09 select with options loop", List[unit("main", List[HEAD, r#"</head><body><form action="/save" method="post"><label>Pick <select name="choice" id="choice">{% for x in l %}<option value="{{x}}"{% if t %} selected{% end %}>{{x}}</option>{% end %}</select></label><textarea name="note">{{a}}</textarea><button>Save</button></form>"#, FOOT])])
+    page(inout n, "10 select optgroup then style+script", List[unit("main", List[HEAD, r#"</head><body><select name="s"><optgroup label="{{a}}"><option value="1">{{b}}</option></optgroup><option disabled>──</option></select><style>.x { color: {{c}} }</style><textarea>{{a}}</textarea>"#, FOOT])])
+    page(inout n, "11 svg bar chart loop", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 100 50" role="img"><title>{{a}}</title>{% for x in l %}<rect x="{{loop.index}}" y="0" width="8" height="{{n}}" fill="{{c}}"><title>{{x}}</title></rect><text x="{{loop.index}}" y="48">{{x}}</text>{% end %}</svg>"#, FOOT])])
+    page(inout n, "12 svg with internal style (no CDATA)", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 10 10"><style>.a { fill: red } .b > .c { stroke: blue }</style><path class="a" d="M0 0h10"/><text>{{a}}</text></svg><p>{{b}}</p>"#, FOOT])])
+    page(inout n, "13 exported svg with CDATA style", List[unit("main", List[HEAD, r#"</head><body><svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 10 10" xml:space="preserve"><style type="text/css"><![CDATA[ .st0{fill:#FF0000;} ]]></style><!-- Generator: Adobe Illustrator 24.0 --><g id="Layer_1"><path class="st0" d="M0,0h10v10H0z"/></g></svg><p>{{a}}</p>"#, FOOT])])
+    page(inout n, "14 svg with foreignObject html, then page script", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 200 100"><foreignObject x="0" y="0" width="200" height="100"><div xmlns="http://www.w3.org/1999/xhtml" class="label">{{a}}</div></foreignObject></svg><p>{{b}}</p>"#, FOOT])])
+    page(inout n, "15 svg foreignObject then textarea+style", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 200 100"><foreignObject width="200" height="100"><p>{{a}}</p></foreignObject></svg><form><textarea name="t">{{b}}</textarea></form><style>.c { color: {{c}} }</style></body></html>"#])])
+    page(inout n, "16 svg text with tspan and link", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 100 20"><a href="{{a}}"><text x="0" y="15">Hello <tspan font-weight="bold">{{b}}</tspan></text></a></svg>"#, FOOT])])
+    page(inout n, "17 svg gradient defs + url(#id)", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 10 10"><defs><linearGradient id="g{{n}}"><stop offset="0" stop-color="{{a}}"/><stop offset="1" stop-color="{{b}}"/></linearGradient><clipPath id="c"><rect width="10" height="10"/></clipPath></defs><rect width="10" height="10" fill="url(#g{{n}})" clip-path="url(#c)"/></svg>"#, FOOT])])
+    page(inout n, "18 mathml", List[unit("main", List[HEAD, r#"</head><body><p>Result: <math><mrow><mi>x</mi><mo>=</mo><mn>{{n}}</mn><mo>+</mo><mtext>{{a}}</mtext></mrow></math></p>"#, FOOT])])
+    page(inout n, "19 conditional icon", List[unit("main", List[HEAD, r#"</head><body>{% if t %}<svg class="ok" viewBox="0 0 8 8"><title>OK</title><path d="M1 4l2 2 4-4"/></svg>{% else %}<svg class="bad" viewBox="0 0 8 8"><title>Failed: {{a}}</title><path d="M1 1l6 6"/></svg>{% end %}<span>{{b}}</span>"#, FOOT])])
+    page(inout n, "20 icons in list loop then inline style", List[unit("main", List[HEAD, r##"</head><body><ul>{% for x in l %}<li><svg class="i" aria-hidden="true"><use href="#dot"/></svg>{{x}}</li>{% end %}</ul><style>li { color: {{a}} }</style>"##, FOOT])])
+    page(inout n, "21 svg with xml decl and doctype", List[unit("main", List[HEAD, r#"</head><body><?xml version="1.0" encoding="UTF-8"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg viewBox="0 0 10 10"><title>{{a}}</title><rect width="10" height="10"/></svg>"#, FOOT])])
+    page(inout n, "22 svg script with CDATA, no values inside", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 10 10" onload="init()"><script type="text/ecmascript"><![CDATA[ function init() { for (var i = 0; i < 3; i++) { } } ]]></script><rect width="10" height="10"/></svg><p>{{a}}</p>"#, FOOT])])
+    page(inout n, "23 svg sloppy unclosed path", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 10 10"><path d="M0 0h10"><circle r="2"></svg><p>{{a}}</p>"#, FOOT])])
+    page(inout n, "24 noscript inside svg-free body with img fallback for lazy image", List[unit("main", List[HEAD, r#"</head><body><img class="lazy" data-src="/img/{{a}}.jpg" alt="{{b}}"><noscript><img src="/img/{{a}}.jpg" alt="{{b}}"></noscript>"#, FOOT])])
+    page(inout n, "25 select then title-less page with template element", List[unit("main", List[HEAD, r#"</head><body><select id="s"><option>{{a}}</option></select><template id="row"><tr><td class="n"></td></tr></template><table><tr><td>{{b}}</td></tr></table>"#, FOOT])])
+    page(inout n, "26 logo svg in link, text with < sign", List[unit("main", List[HEAD, r##"</head><body><a class="logo" href="/"><svg width="32" height="32" viewBox="0 0 32 32"><title>Logo</title><g fill="none" stroke="#000"><circle cx="16" cy="16" r="14"/></g></svg></a><p>{{a}} < {{b}} and 3 > 2</p>"##, FOOT])])
+    page(inout n, "27 svg title containing markup-like text entity", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 8 8"><title>{{a}} &amp; {{b}} &lt;beta&gt;</title><path d="M0 0"/></svg>"#, FOOT])])
+    page(inout n, "28 svg text with br (html habit)", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 80 20"><text y="10">{{a}}<br>{{b}}</text></svg>"#, FOOT])])
+    page(inout n, "29 svg switch foreignObject fallback", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 80 20"><switch><foreignObject width="80" height="20"><p xmlns="http://www.w3.org/1999/xhtml">{{a}}</p></foreignObject><text y="10">{{a}}</text></switch></svg><p>{{b}}</p></body></html>"#])])
+    page(inout n, "30 json data block after svg", List[unit("main", List[HEAD, r##"</head><body><svg class="i"><title>{{a}}</title><use href="#x"/></svg><script type="application/json" id="d">{{r}}</script><script>var d = JSON.parse(document.getElementById("d").textContent);</script></body></html>"##])])
+    page(inout n, "31 event handler on svg element", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 8 8"><rect width="8" height="8" onclick="pick('{{a}}', {{n}})" style="fill: {{b}}"/></svg>"#, FOOT])])
+    page(inout n, "32 noscript in a table cell, with comment", List[unit("main", List[HEAD, r#"</head><body><table><tr><td><noscript><!-- shown without JS -->{{a}}</noscript><span class="js">{{b}}</span></td></tr></table>"#, FOOT])])
+    page(inout n, "33 select inside svg-bearing form", List[unit("main", List[HEAD, r##"</head><body><form><svg class="i"><title>{{a}}</title><use href="#s"/></svg><select name="x"><option value="{{a}}">{{b}}</option></select><input name="q" value="{{c}}"></form>"##, FOOT])])
+    page(inout n, "34 comment forms", List[unit("main", List[HEAD, r#"</head><body><!--[if lt IE 9]><p>old</p><![endif]--><!-- {{a}} --><!----><p>{{b}}</p>"#, FOOT])])
+    page(inout n, "35 svg with comment and title, then style block", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 8 8"><!-- icon: {{a}} --><title>{{a}}</title><path d="M0 0"/></svg><style>.t { color: {{b}}; }</style></body></html>"#])])
+    page(inout n, "36 details/dialog/datalist", List[unit("main", List[HEAD, r#"</head><body><details><summary>{{a}}</summary><p>{{b}}</p></details><input list="dl"><datalist id="dl">{% for x in l %}<option value="{{x}}">{% end %}</datalist><dialog open><p>{{c}}</p></dialog>"#, FOOT])])
+    page(inout n, "37 svg marker + filter", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 10 10"><defs><marker id="m" markerWidth="4" markerHeight="4"><path d="M0 0L4 2L0 4z"/></marker><filter id="f"><feGaussianBlur stdDeviation="{{n}}"/></filter></defs><line x1="0" y1="0" x2="10" y2="10" stroke="{{a}}" marker-end="url(#m)" filter="url(#f)"/></svg>"#, FOOT])])
+    page(inout n, "38 svg title in if", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 8 8">{% if a %}<title>{{a}}</title>{% end %}<path d="M0 0"/></svg>"#, FOOT])])
+    page(inout n, "39 select with selected by comparison + noscript submit", List[unit("main", List[HEAD, r#"</head><body><form><select name="lang" onchange="this.form.submit()">{% for x in l %}<option value="{{x}}"{% if x == "zz" %} selected{% end %}>{{x}}</option>{% end %}</select><noscript><button type="submit">{{a}}</button></noscript></form>"#, FOOT])])
+    page(inout n, "40 svg image element", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 10 10"><image href="{{a}}" width="10" height="10"/><image xlink:href="/img/{{b}}.png" width="5" height="5"/></svg>"#, FOOT])])
+    page(inout n, "41 svg desc with html paragraph", List[unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 10 10"><desc><p>{{a}}</p></desc><rect width="1" height="1"/></svg><p>{{b}}</p>"#, FOOT])])
+    page(inout n, "42 math annotation", List[unit("main", List[HEAD, r#"</head><body><math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">{{a}}</annotation></semantics></math>"#, FOOT])])
+    page(inout n, "50 layout + icon partial in loop", List[unit("lay", List[HEAD, r#"{% block head %}{% end %}</head><body><header><svg class="logo" viewBox="0 0 8 8"><title>Site</title><path d="M0 0"/></svg></header>{% block body %}{% end %}"#, FOOT]), unit("icon", List[r##"<svg class="i" viewBox="0 0 8 8"><title>{{a}}</title><use href="#i-{{b}}"/></svg>"##]), unit("main", List[r#"{% extends "lay" %}{% block head %}<style>h1 { color: {{c}} }</style>{% end %}{% block body %}<h1>{{a}}</h1><ul>{% for x in l %}<li>{% include "icon" %} {{x}}</li>{% end %}</ul><select>{% for x in l %}<option>{{x}}</option>{% end %}</select><noscript><p>{{b}}</p></noscript>{% end %}"#])])
+    page(inout n, "51 header/footer partials", List[unit("header", List[HEAD, r#"</head><body><main>"#]), unit("footer", List[r##"</main><footer><svg class="i"><title>{{a}}</title><use href="#f"/></svg></footer>"##, FOOT]), unit("main", List[r#"{% include "header" %}<h1>{{a}}</h1><textarea>{{b}}</textarea>{% include "footer" %}"#])])
+    page(inout n, "52 icon partial inside svg group", List[unit("shape", List[r#"<g class="s"><title>{{a}}</title><circle r="{{n}}"/></g>"#]), unit("main", List[HEAD, r#"</head><body><svg viewBox="0 0 10 10">{% for x in l %}{% include "shape" %}{% end %}</svg>"#, FOOT])])
+    page(inout n, "53 recursive comment tree", List[unit("node", List[r#"<li>{{a}}{% if z %}<ul>{% include "node" %}</ul>{% end %}</li>"#]), unit("main", List[HEAD, r#"</head><body><ul>{% include "node" %}</ul>"#, FOOT])])
+    page(inout n, "54 chart partial with foreignObject label then page script in layout", List[unit("lay", List[HEAD, r#"</head><body>{% block body %}{% end %}"#, FOOT]), unit("main", List[r#"{% extends "lay" %}{% block body %}<svg viewBox="0 0 100 50"><foreignObject width="100" height="50"><div class="lbl">{{a}}</div></foreignObject></svg>{% end %}"#])])
+    page(inout n, "55 option partial inside select", List[unit("opt", List[r#"<option value="{{a}}">{{b}}</option>"#]), unit("main", List[HEAD, r#"</head><body><select name="s">{% for x in l %}{% include "opt" %}{% end %}</select><style>.a { color: {{c}} }</style>"#, FOOT])])
+    print("{n.ok} pages rendered, {n.refused} refused")
+}

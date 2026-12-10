@@ -1,5 +1,5 @@
 [package]
 name = "template"
-version = "0.10.1"
+version = "0.10.2"
 eider = "0.10"
 description = "HTML templates whose values are escaped for the place they appear in (element text, attributes, URLs, scripts, styles), checked when they are parsed and against the type of their data"

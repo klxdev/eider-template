@@ -1,7 +1,9 @@
 // The structure of a page must not depend on the data. 60000 templates are put together by a
 // fixed pseudo-random sequence, and 50160 more are every combination of an element whose
 // content is read in another way, something before the next tag, a declaration or a
-// <noscript> that ends in an odd place, a value and an end. Of the random ones: 30000 from fragments of script, CSS, tags and comments, 10000
+// <noscript> that ends in an odd place, a value and an end, and 18000 every combination of
+// a place in <svg> or <math>, HTML elements and end tags there, more end tags and a value.
+// Of the random ones: 30000 from fragments of script, CSS, tags and comments, 10000
 // from those and fragments of documents (<svg>, <math>, <noscript>, <select>, CDATA, raw
 // text elements, `type` attributes, paint attributes), 20000 as an opening (what the value
 // is inside), a middle and a probe (a place for a value), some with the probe in a second
@@ -15,7 +17,9 @@
 // can do: a stack of open elements with <svg> and <math> content (where <title>, <textarea>,
 // <style>, <xmp>, <iframe>, <noembed> and <noframes> hold markup and `<![CDATA[` holds
 // text), the places where HTML begins again inside them (<foreignObject>, <title>, <desc>,
-// <annotation-xml>, <mi> and the like), the tags that close <svg> and <math>, <select>, and
+// <annotation-xml>, <mi> and the like) with what the tags of HTML close there (a <p> before
+// a block, list items, headings, formatting elements), the tags that close <svg> and <math>,
+// <select>, and
 // <script> whose first `type` attribute, with or without a value, says whether it is a
 // script. It reads every output four times (scripting on or off for <noscript>, <select>
 // dropping tags or not) and all four structures must be equal. In the structure are: tags
@@ -216,6 +220,53 @@ fn in_old_select(stack: List[El]) -> bool {
         if stack[k].ns == 0 && is(stack[k].name, "select") { return true }
     }
     false
+}
+
+const P_CLOSERS: str = "address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer header hgroup main menu nav ol p search section summary ul pre listing hr xmp"
+const FORMATTING: str = "a b big code em font i nobr s small strike strong tt u"
+
+fn heading(name: List[u8]) -> bool { any_of(name, "h1 h2 h3 h4 h5 h6") }
+
+/// A <p> that is open, and not under a <button>, a table cell or a <foreignObject>, ends
+/// before a block.
+fn close_p(inout stack: List[El]) {
+    let mut k = stack.len()
+    while k > 0 {
+        k -= 1
+        let e = stack[k]
+        if e.ns == 0 && is(e.name, "p") {
+            pop_to(inout stack, k)
+            return
+        }
+        if e.ns != 0 && special(e) { return }
+        if e.ns == 0 && (any_of(e.name, SCOPE_MARK) || is(e.name, "button")) { return }
+    }
+}
+
+/// The end tag of a formatting element (and a second <a>): it closes the element and what
+/// is open in it; when a block is open in it, the element alone goes.
+fn close_formatting(inout stack: List[El], name: List[u8]) {
+    let mut k = stack.len()
+    let mut block = false
+    while k > 0 {
+        k -= 1
+        let e = stack[k]
+        if e.ns == 0 && e.name == name {
+            if block {
+                let mut rest: List[El] = List.new()
+                for j in 0..stack.len() {
+                    if j != k { rest.push(stack[j]) }
+                }
+                stack = rest
+            } else {
+                pop_to(inout stack, k)
+            }
+            return
+        }
+        if e.ns != 0 && special(e) { return }
+        if e.ns == 0 && any_of(e.name, SCOPE_MARK) { return }
+        if special(e) { block = true }
+    }
 }
 
 /// The index of the innermost HTML element named `name`, as far as an end tag reaches.
@@ -448,6 +499,21 @@ fn read_page(page: String, scripting: bool, old_select: bool) -> String {
                     // only </option> and </optgroup> do anything
                     let t2 = stack.len()
                     if t2 > 0 && stack[t2 - 1].name == name && any_of(name, "option optgroup") { let gone = stack.pop() }
+                } else if is(name, "p") {
+                    close_p(inout stack)
+                } else if any_of(name, FORMATTING) {
+                    close_formatting(inout stack, name)
+                } else if heading(name) {
+                    let mut k = stack.len()
+                    while k > 0 {
+                        k -= 1
+                        let e = stack[k]
+                        if e.ns == 0 && heading(e.name) {
+                            pop_to(inout stack, k)
+                            break
+                        }
+                        if (e.ns != 0 && special(e)) || (e.ns == 0 && any_of(e.name, SCOPE_MARK)) { break }
+                    }
                 } else {
                     match find_html(stack, name) {
                         Some(k) => pop_to(inout stack, k)
@@ -497,6 +563,23 @@ fn read_page(page: String, scripting: bool, old_select: bool) -> String {
                 continue
             }
         }
+        // the start tags of HTML that close other elements first
+        if any_of(name, P_CLOSERS) || heading(name) { close_p(inout stack) }
+        if heading(name) && stack.len() > 0 && stack[stack.len() - 1].ns == 0 && heading(stack[stack.len() - 1].name) { let gone = stack.pop() }
+        if any_of(name, "li dd dt") {
+            let mut k = stack.len()
+            while k > 0 {
+                k -= 1
+                let e = stack[k]
+                if e.ns == 0 && ((is(name, "li") && is(e.name, "li")) || (!is(name, "li") && any_of(e.name, "dd dt"))) {
+                    pop_to(inout stack, k)
+                    break
+                }
+                if special(e) && !(e.ns == 0 && any_of(e.name, "address div p")) { break }
+            }
+            close_p(inout stack)
+        }
+        if is(name, "a") { close_formatting(inout stack, name) }
         out.push(60)
         for b in name { out.push(b) }
         for b in notes { out.push(b) }
@@ -653,18 +736,30 @@ fn main() uses io {
     let eprobes: List[usize] = List[0, 3, 6, 7, 9]
     let nplan = nctx * nbetween * nodd * nends * 5
 
+    // and what 0.10.2 follows: HTML elements in the elements of <svg> and <math> whose content
+    // is HTML, tags that end an <svg>, end tags that close nothing: every combination of a
+    // context, such content, end tags and a value
+    let ctx2 = [r#"<svg><foreignObject>"#, r#"<svg><desc>"#, r#"<svg><title>"#, r#"<math><mtext>"#, r#"<math><mi>"#, r#"<svg>"#, r#"<svg><g>"#, r#"<math>"#, r#"<svg><foreignObject><div>"#, r#"<math><annotation-xml encoding="text/html">"#]
+    let inner = [r#""#, r#"<div>x</div>"#, r#"<p>a<p>b"#, r#"<div>"#, r#"<b>x</b>"#, r#"<b>"#, r#"<p><b>x<p>"#, r#"<ul><li>a<li>b</ul>"#, r#"<br>"#, r#"</p>"#, r#"<font>"#, r#"<font color=red>"#, r#"</g>"#, r#"</path>"#, r#"<svg><g></svg>"#, r#"<a href=x>y</a>"#, r#"<table><tr><td>"#, r#"<select>"#, r#"<span>"#, r#"</span>"#, r#"<h1>a<h2>b"#, r#"<img src=x>"#, r#"<a><a>"#, r#"<nobr><nobr>"#, r#"<dl><dt>a<dd>b</dl>"#, r#"<i><p></i>"#, r#"<svg><title><b></b></title></svg>"#, r#"<noscript>"#, r#"<script>1</script>"#, r#"<textarea></textarea>"#]
+    let close = [r#""#, r#"</foreignObject></svg>"#, r#"</desc></svg>"#, r#"</title></svg>"#, r#"</mtext></math>"#, r#"</svg>"#, r#"</div></foreignObject></svg>"#, r#"</g></svg>"#, r#"</math>"#, r#"</mi></math>"#]
+    let nctx2: usize = 10
+    let ninner: usize = 30
+    let nclose: usize = 10
+    let iprobes: List[usize] = List[0, 3, 6, 7, 8, 9]
+    let nplan2 = nctx2 * ninner * nclose * 6
+
     let mut seed: u64 = 20261210
     let mut parsed: usize = 0
     let mut refused: usize = 0
     let mut compared: usize = 0
     let mut render_errors: usize = 0
     let mut mismatches: usize = 0
-    for round in 0..(60000 + nplan) {
+    for round in 0..(60000 + nplan + nplan2) {
         // the first 30000 as before 0.10.1's document reader; then documents
-        let kind = if round < 30000 { next(inout seed) % 8 } else if round < 40000 { 8 } else if round < 60000 { 9 } else { 10 }
+        let kind = if round < 30000 { next(inout seed) % 8 } else if round < 40000 { 8 } else if round < 60000 { 9 } else if round < 60000 + nplan { 10 } else { 11 }
         let mut src = String.from("")
         let mut part = String.from("")
-        let len: u64 = if kind == 10 { 0 } else { 1 + next(inout seed) % 10 }
+        let len: u64 = if kind >= 10 { 0 } else { 1 + next(inout seed) % 10 }
         if kind == 0 { src.push_str("<script>") }
         if kind == 1 { src.push_str("<script type=\"application/json\">") }
         if kind == 2 { src.push_str("<style>") }
@@ -717,6 +812,16 @@ fn main() uses io {
             src.push_str(probe[eprobes[q]])
             src.push_str(ends[e])
         }
+        if kind == 11 {
+            let mut q = round - 60000 - nplan
+            src.push_str(ctx2[q % nctx2])
+            q = q / nctx2
+            src.push_str(inner[q % ninner])
+            q = q / ninner
+            src.push_str(close[q % nclose])
+            q = q / nclose
+            src.push_str(probe[iprobes[q]])
+        }
         let t = match template.compile(List[template.Source(String.from("main"), src.copy()), template.Source(String.from("p"), part.copy())]) {
             Ok(t) => t
             Err(e) => {
@@ -736,7 +841,7 @@ fn main() uses io {
             }
             // (the combinations with six of the hostile sets)
             for k in 1..SETS {
-                if kind == 10 && !(k == 2 || k == 3 || k == 25 || k == 32 || k == 33 || k == 35) { continue }
+                if kind >= 10 && !(k == 2 || k == 3 || k == 25 || k == 32 || k == 33 || k == 35) { continue }
                 match t.render("main", data(k, on)) {
                     Ok(s) => {
                         compared += 1

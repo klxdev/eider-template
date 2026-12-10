@@ -470,9 +470,10 @@ const L_BRANCH: u8 = 4         // paths that differ in one of these
 /// What the parser knows about the document around the place: things a browser's tree builder
 /// decides, which change how the same bytes are read.
 ///
-/// `fs` is the stack of open elements since the outermost <svg> or <math> (lower-case names,
-/// each followed by a 0 byte), empty in HTML content; `unk` says that it is no longer known
-/// whether the place is in HTML or in foreign content (<svg>, <math>). There the content of
+/// `fs` is the stack of open elements since the outermost <svg> or <math> (for each its kind,
+/// `K_SVG`, `K_MATH` or `K_HTML`, its lower-case name and a 0 byte), empty in HTML content
+/// outside them; `unk` says that it is no longer known whether the place is in HTML or in
+/// foreign content (<svg>, <math>). There the content of
 /// <script>, <style>, <title>, <textarea> and the other raw text elements is markup, where in
 /// HTML it is text.
 /// `sel`: inside <select> (1; 2 when that can no longer be followed), where older parsers drop
@@ -485,12 +486,46 @@ const L_BRANCH: u8 = 4         // paths that differ in one of these
 /// `slash`: the tag so far ends with `/` (1; 2: in one path of two).
 /// `lost`: the two readings no longer agree on where tags are: no value is accepted until the
 /// template ends.
-type Env = { fs: List[u8], unk: bool, sel: u8, ns: bool, nsm: u8, nst: bool, sh: u8, slash: u8, lost: u8 }
+/// `fnt`: the tag so far is a <font> with a `color`, `face` or `size` attribute (1; 2: in one
+/// path of two): such a <font> ends an <svg>, another one is an element of it.
+/// `odd`: the names (each followed by a 0 byte) of the elements that are not HTML's which
+/// were opened in HTML content; `[255]` when they are no longer known. An end tag in <svg>
+/// that closes nothing there is ignored unless an element of its name is open around it.
+/// `old`: the set is being read as version 0.10.1 read it (`compile` does that when the set
+/// is refused otherwise). 0.10.1 gave up following <svg> at the first HTML element inside
+/// and at an end tag that closed nothing; from there it read <title> and <textarea> as text
+/// and `<![CDATA[` as a declaration, and so accepted some templates whose text there is
+/// not markup that parses. `ofs` and `ou` are what it kept: the names of the open elements
+/// of <svg> and <math>, and whether it had given up.
+type Env = { fs: List[u8], unk: bool, sel: u8, ns: bool, nsm: u8, nst: bool, sh: u8, slash: u8, lost: u8, fnt: u8, odd: List[u8], old: bool, ofs: List[u8], ou: bool }
 
-fn env0() -> Env { Env(List.new(), false, 0, false, 0, false, 0, 0, 0) }
+fn env0() -> Env { Env(List.new(), false, 0, false, 0, false, 0, 0, 0, 0, List.new(), false, List.new(), false) }
 
-/// 0: HTML content; 1: inside <svg> or <math>, with `fs` the open elements; 2: not known.
-fn zone(e: Env) -> u8 { if e.unk { 2 } else if e.fs.len() > 0 { 1 } else { 0 } }
+/// Where 0.10.1 took the place to be: 0 in HTML, 1 in <svg> or <math>, 2 not known.
+fn old_zone(e: Env) -> u8 { if e.ou { 2 } else if e.ofs.len() > 0 { 1 } else { 0 } }
+
+// kinds of the elements in `Env.fs`
+const K_SVG: u8 = 1
+const K_MATH: u8 = 2
+const K_HTML: u8 = 3
+
+/// The kind of the innermost open element of `fs` (0 when there is none).
+fn fs_top_kind(fs: List[u8]) -> u8 {
+    let n = fs.len()
+    if n == 0 { return 0 }
+    let mut a = n - 1
+    while a > 0 && fs[a - 1] != 0 { a -= 1 }
+    fs[a]
+}
+
+/// Whether the place is known to be in an element of <svg> or <math> (also one whose content
+/// is HTML again, such as <foreignObject>, before the first tag in it): there `<![CDATA[`
+/// starts a section.
+fn in_foreign(e: Env) -> bool {
+    if e.unk { return false }
+    let k = fs_top_kind(e.fs)
+    k == K_SVG || k == K_MATH
+}
 
 fn merge_env(a: Env, b: Env) -> Env {
     if a == b { return a }
@@ -509,6 +544,12 @@ fn merge_env(a: Env, b: Env) -> Env {
     if a.sh != b.sh { out.lost = L_BRANCH }
     if a.slash != b.slash { out.slash = 2 }
     if a.lost != 0 || b.lost != 0 { out.lost = if a.lost != 0 { a.lost } else { b.lost } }
+    if a.old && (a.ofs != b.ofs || a.ou != b.ou || out.unk) { set_unknown(inout out) }
+    if a.fnt != b.fnt { out.fnt = 2 }
+    if a.odd != b.odd {
+        out.odd = List.new()
+        out.odd.push(255)
+    }
     out
 }
 
@@ -516,6 +557,13 @@ fn merge_env(a: Env, b: Env) -> Env {
 type State = { mode: u8, tag: List[u8], closing: bool, attr: List[u8], ak: u8, phase: u8, flags: u8, aux: List[u8], lx: Lex, env: Env }
 
 fn text_state() -> State { State(M_TEXT, List.new(), false, List.new(), AK_PLAIN, PH_START, 0, List.new(), lex0(), env0()) }
+
+/// The start of a page; `old`: read as 0.10.1 read it (`Env.old`).
+fn start_state(old: bool) -> State {
+    let mut st = text_state()
+    st.env.old = old
+    st
+}
 
 /// Text again, in the same document.
 fn text_in(env: Env) -> State {
@@ -1177,15 +1225,24 @@ fn no_value(inout st: State) {
 }
 
 fn is_breakout(t: List[u8]) -> bool {
-    one_of(t, List["b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var", "font"])
+    one_of(t, List["b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var"])
 }
 
-/// The elements of <svg> and <math> whose content is read as HTML again.
-fn is_integration(t: List[u8]) -> bool {
+fn set_unknown(inout env: Env) {
+    env.unk = true
+    env.fs = List.new()
+    if env.old {
+        env.ou = true
+        env.ofs = List.new()
+    }
+}
+
+/// The elements whose content 0.10.1 took to be HTML again (by name alone).
+fn old_integration(t: List[u8]) -> bool {
     one_of(t, List["title", "desc", "foreignobject", "annotation-xml", "mi", "mo", "mn", "ms", "mtext"])
 }
 
-fn fs_top(fs: List[u8]) -> List[u8] {
+fn old_top(fs: List[u8]) -> List[u8] {
     let n = fs.len()
     if n == 0 { return List.new() }
     let mut a = n - 1
@@ -1193,47 +1250,21 @@ fn fs_top(fs: List[u8]) -> List[u8] {
     escape.sub(fs, a, n - 1)
 }
 
-/// Takes the innermost element named `tag` and everything in it off the stack; false when
-/// there is none.
-fn fs_pop_to(inout fs: List[u8], tag: List[u8]) -> bool {
-    let mut end = fs.len()
-    while end > 0 {
-        let mut a = end - 1
-        while a > 0 && fs[a - 1] != 0 { a -= 1 }
-        if escape.sub(fs, a, end - 1) == tag {
-            fs = escape.sub(fs, 0, a)
-            return true
-        }
-        end = a
-    }
-    false
+fn old_unknown(inout env: Env) {
+    env.ou = true
+    env.ofs = List.new()
 }
 
-fn set_unknown(inout env: Env) {
-    env.unk = true
-    env.fs = List.new()
-}
-
-/// What a start tag does to the document around the place (see `Env`). In <svg> and <math>
-/// a browser keeps a stack of open elements, and an end tag closes the innermost element of
-/// its name; elements such as <p> or <div> end the foreign content, and so may anything
-/// inside <title>, <desc>, <foreignObject> or the MathML text elements, whose content is
-/// HTML: after those the place is no longer known.
-fn env_start_tag(inout env: Env, tag: List[u8], slash: u8) {
-    let z = zone(env)
-    let root = is(tag, "svg") || is(tag, "math")
-    // (in an element of <svg> whose content is HTML, such as <title> or <foreignObject>,
-    // <noscript> is the HTML element)
-    if is(tag, "noscript") && (z != 1 || is_integration(fs_top(env.fs))) { env.ns = true }
+/// What 0.10.1 did with a start tag (`ofs`, `ou`).
+fn old_start_tag(inout env: Env, tag: List[u8], slash: u8) {
+    let z = old_zone(env)
     if z == 0 {
-        if is(tag, "select") && env.sel == 0 { env.sel = 1 }
-        if is(tag, "template") && env.sel != 0 { env.sel = 2 }
-        if root {
+        if is(tag, "svg") || is(tag, "math") {
             if env.ns || env.sel != 0 || slash == 2 {
-                set_unknown(inout env)
+                old_unknown(inout env)
             } else if slash == 0 {
-                for b in tag { env.fs.push(b) }
-                env.fs.push(0)
+                for b in tag { env.ofs.push(b) }
+                env.ofs.push(0)
             }
         }
     } else if z == 1 {
@@ -1241,13 +1272,476 @@ fn env_start_tag(inout env: Env, tag: List[u8], slash: u8) {
         for b in tag {
             if b == 0 { nul = true }
         }
-        if is_integration(fs_top(env.fs)) || is_breakout(tag) || slash == 2 || nul || env.fs.len() > 400 {
+        if old_integration(old_top(env.ofs)) || is_breakout(tag) || is(tag, "font") || slash == 2 || nul || env.ofs.len() > 400 {
+            old_unknown(inout env)
+        } else if slash == 0 {
+            for b in tag { env.ofs.push(b) }
+            env.ofs.push(0)
+        }
+    }
+}
+
+/// What 0.10.1 did with an end tag.
+fn old_end_tag(inout env: Env, tag: List[u8]) {
+    if old_zone(env) != 1 { return }
+    if is(tag, "p") || is(tag, "br") {
+        old_unknown(inout env)
+        return
+    }
+    let mut end = env.ofs.len()
+    while end > 0 {
+        let mut a = end - 1
+        while a > 0 && env.ofs[a - 1] != 0 { a -= 1 }
+        if escape.sub(env.ofs, a, end - 1) == tag {
+            env.ofs = escape.sub(env.ofs, 0, a)
+            return
+        }
+        end = a
+    }
+    old_unknown(inout env)
+}
+
+// ---- the open elements in <svg> and <math>, as the HTML standard's tree construction keeps
+// them. Only what decides how later text is read is followed, and only where the standard's
+// rules give one outcome whatever is around the <svg>; everything else makes the place
+// "not known" (`bad`).
+
+/// The open elements of `Env.fs`, innermost last: kinds and names.
+type Els = { k: List[u8], n: List[List[u8]] }
+
+fn els_dec(fs: List[u8]) -> Els {
+    let mut k: List[u8] = List.new()
+    let mut n: List[List[u8]] = List.new()
+    let mut i: usize = 0
+    while i < fs.len() {
+        k.push(fs[i])
+        i += 1
+        let mut name: List[u8] = List.new()
+        while i < fs.len() && fs[i] != 0 {
+            name.push(fs[i])
+            i += 1
+        }
+        i += 1
+        n.push(name)
+    }
+    Els(k, n)
+}
+
+fn els_enc(e: Els) -> List[u8] {
+    let mut fs: List[u8] = List.new()
+    for i in 0..e.k.len() {
+        fs.push(e.k[i])
+        for b in e.n[i] { fs.push(b) }
+        fs.push(0)
+    }
+    fs
+}
+
+fn els_push(inout e: Els, kind: u8, name: List[u8]) {
+    e.k.push(kind)
+    e.n.push(name.copy())
+}
+
+/// What kind of integration point an element is: 1 for <foreignObject>, <desc> and <title>
+/// of SVG, whose content is HTML; 2 for the text elements of MathML, whose content is HTML
+/// but for <mglyph> and <malignmark>; 3 for <annotation-xml>, whose content is HTML or not
+/// by its `encoding`; 0 for every other element.
+fn ipk(kind: u8, name: List[u8]) -> u8 {
+    if kind == K_SVG && one_of(name, List["foreignobject", "desc", "title"]) { return 1 }
+    if kind == K_MATH && one_of(name, List["mi", "mo", "mn", "ms", "mtext"]) { return 2 }
+    if kind == K_MATH && is(name, "annotation-xml") { return 3 }
+    0
+}
+
+/// The formatting elements: a browser opens them again after an element that closed them
+/// without their end tag, so that is not followed.
+fn fmt_name(t: List[u8]) -> bool {
+    one_of(t, List["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"])
+}
+
+fn html_special(t: List[u8]) -> bool {
+    one_of(t, List["address", "applet", "area", "article", "aside", "base", "basefont", "bgsound", "blockquote", "body", "br", "button", "caption", "center", "col", "colgroup", "dd", "details", "dir", "div", "dl", "dt", "embed", "fieldset", "figcaption", "figure", "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "iframe", "img", "input", "keygen", "li", "link", "listing", "main", "marquee", "menu", "meta", "nav", "noembed", "noframes", "noscript", "object", "ol", "p", "param", "plaintext", "pre", "script", "search", "section", "select", "source", "style", "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title", "tr", "track", "ul", "wbr", "xmp"])
+}
+
+/// The names HTML gives a meaning to (an end tag of one of them may close something around
+/// an <svg>).
+fn html_name(t: List[u8]) -> bool {
+    html_special(t) || fmt_name(t) || one_of(t, List["abbr", "acronym", "audio", "bdi", "bdo", "canvas", "cite", "data", "datalist", "del", "dfn", "dialog", "image", "ins", "kbd", "label", "legend", "map", "mark", "math", "menuitem", "meter", "optgroup", "option", "output", "picture", "progress", "q", "rb", "rp", "rt", "rtc", "ruby", "samp", "slot", "span", "sub", "sup", "svg", "time", "var", "video"])
+}
+
+fn is_heading(t: List[u8]) -> bool { one_of(t, List["h1", "h2", "h3", "h4", "h5", "h6"]) }
+
+fn els_special(e: Els, i: usize) -> bool {
+    if e.k[i] == K_HTML { html_special(e.n[i]) } else { ipk(e.k[i], e.n[i]) != 0 }
+}
+
+/// Takes the innermost element off. `bad` when it is a formatting element: it stays in the
+/// browser's list of formatting elements and is opened again later.
+fn els_pop(inout e: Els, inout bad: bool) {
+    let top = e.k.len() - 1
+    if e.k[top] == K_HTML && fmt_name(e.n[top]) { bad = true }
+    let a = e.k.pop()
+    let b = e.n.pop()
+}
+
+/// Takes off the elements from the innermost down to and including the one at `i`.
+fn els_pop_to(inout e: Els, i: usize, inout bad: bool) {
+    while e.k.len() > i { els_pop(inout e, inout bad) }
+}
+
+const NO_EL: usize = 1000000
+
+/// The index of the innermost HTML element named `name` that is in scope: not under a
+/// <foreignObject> or another element whose content is HTML again (and, with `list`, not
+/// under an <ol> or <ul>). NO_EL when there is none.
+fn els_scope(e: Els, name: str, list: bool) -> usize {
+    let mut i = e.k.len()
+    while i > 0 {
+        i -= 1
+        if e.k[i] != K_HTML {
+            if ipk(e.k[i], e.n[i]) != 0 { return NO_EL }
+            continue
+        }
+        if is(e.n[i], name) { return i }
+        if list && (is(e.n[i], "ol") || is(e.n[i], "ul")) { return NO_EL }
+    }
+    NO_EL
+}
+
+/// "Close a p element", if one is in scope.
+fn els_close_p(inout e: Els, inout bad: bool) {
+    let i = els_scope(e, "p", false)
+    if i != NO_EL { els_pop_to(inout e, i, inout bad) }
+}
+
+/// A start tag where HTML's rules apply inside <svg> or <math>: in <foreignObject>, <desc>,
+/// <title> or a text element of MathML, or in an HTML element in one of them. The rules
+/// are those of the standard's "in body" (the table modes do the same for these tags);
+/// tags with rules that depend on what is around the <svg> (tables, forms, <select>,
+/// <template>, <button>, <object>, ruby) are not followed.
+fn html_start(inout e: Els, tag: List[u8], slash: u8, inout bad: bool) {
+    if is(tag, "svg") || is(tag, "math") {
+        if slash == 2 {
+            bad = true
+        } else if slash == 0 {
+            els_push(inout e, if is(tag, "svg") { K_SVG } else { K_MATH }, tag)
+        }
+        return
+    }
+    if one_of(tag, List["area", "br", "embed", "img", "image", "keygen", "wbr", "input", "param", "source", "track", "hr", "link", "meta", "base", "basefont", "bgsound"]) {
+        if is(tag, "hr") { els_close_p(inout e, inout bad) }
+        return
+    }
+    if is_raw_tag(tag) || is_rcdata_tag(tag) {
+        // open until its end tag, which is found in its text
+        if is(tag, "xmp") { els_close_p(inout e, inout bad) }
+        els_push(inout e, K_HTML, tag)
+        return
+    }
+    if one_of(tag, List["html", "body", "head", "frameset", "frame", "form", "button", "applet", "marquee", "object", "table", "caption", "col", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr", "select", "optgroup", "option", "rb", "rp", "rt", "rtc", "template", "noscript", "plaintext"]) {
+        bad = true
+        return
+    }
+    let n = e.k.len()
+    if is(tag, "a") {
+        // an <a> that is open is closed first
+        let mut at = NO_EL
+        for i in 0..n {
+            if e.k[i] == K_HTML && is(e.n[i], "a") { at = i }
+        }
+        if at != NO_EL {
+            for j in (at + 1)..n {
+                if e.k[j] != K_HTML || html_special(e.n[j]) { bad = true }
+            }
+            if bad { return }
+            els_pop_to(inout e, at + 1, inout bad)
+            let a = e.k.pop()
+            let b = e.n.pop()
+        }
+        els_push(inout e, K_HTML, tag)
+        return
+    }
+    if is(tag, "nobr") {
+        for i in 0..n {
+            if e.k[i] == K_HTML && is(e.n[i], "nobr") { bad = true }
+        }
+        els_push(inout e, K_HTML, tag)
+        return
+    }
+    if fmt_name(tag) {
+        els_push(inout e, K_HTML, tag)
+        return
+    }
+    if one_of(tag, List["address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure", "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p", "search", "section", "summary", "ul", "pre", "listing"]) {
+        els_close_p(inout e, inout bad)
+        els_push(inout e, K_HTML, tag)
+        return
+    }
+    if is_heading(tag) {
+        els_close_p(inout e, inout bad)
+        let m = e.k.len()
+        if m > 0 && e.k[m - 1] == K_HTML && is_heading(e.n[m - 1]) { els_pop(inout e, inout bad) }
+        els_push(inout e, K_HTML, tag)
+        return
+    }
+    if is(tag, "li") || is(tag, "dd") || is(tag, "dt") {
+        let li = is(tag, "li")
+        let mut i = e.k.len()
+        while i > 0 {
+            i -= 1
+            if e.k[i] == K_HTML && ((li && is(e.n[i], "li")) || (!li && (is(e.n[i], "dd") || is(e.n[i], "dt")))) {
+                els_pop_to(inout e, i, inout bad)
+                break
+            }
+            if els_special(e, i) && !(e.k[i] == K_HTML && one_of(e.n[i], List["address", "div", "p"])) { break }
+        }
+        els_close_p(inout e, inout bad)
+        els_push(inout e, K_HTML, tag)
+        return
+    }
+    // any other start tag
+    els_push(inout e, K_HTML, tag)
+}
+
+/// An end tag by HTML's rules, with elements of <svg> or <math> open. `stray` when it
+/// closes nothing that is followed and may close something around the <svg>.
+fn html_end(inout e: Els, tag: List[u8], inout bad: bool, inout stray: bool) {
+    if is(tag, "br") { return }
+    if is(tag, "p") {
+        els_close_p(inout e, inout bad)
+        return
+    }
+    let n = e.k.len()
+    if fmt_name(tag) {
+        let mut at = NO_EL
+        let mut i = n
+        while i > 0 {
+            i -= 1
+            if e.k[i] != K_HTML {
+                if ipk(e.k[i], e.n[i]) != 0 { return }
+                continue
+            }
+            if e.n[i] == tag {
+                at = i
+                break
+            }
+        }
+        if at == NO_EL { return }
+        for j in (at + 1)..n {
+            if els_special(e, j) { bad = true }
+        }
+        if bad { return }
+        els_pop_to(inout e, at + 1, inout bad)
+        let a = e.k.pop()
+        let b = e.n.pop()
+        return
+    }
+    if one_of(tag, List["address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure", "footer", "header", "hgroup", "listing", "main", "menu", "nav", "ol", "pre", "search", "section", "summary", "ul", "li", "dd", "dt"]) {
+        let mut at = NO_EL
+        let mut i = n
+        while i > 0 {
+            i -= 1
+            if e.k[i] != K_HTML {
+                if ipk(e.k[i], e.n[i]) != 0 { break }
+                continue
+            }
+            if e.n[i] == tag {
+                at = i
+                break
+            }
+            if is(tag, "li") && (is(e.n[i], "ol") || is(e.n[i], "ul")) { break }
+        }
+        if at != NO_EL { els_pop_to(inout e, at, inout bad) }
+        return
+    }
+    if is_heading(tag) {
+        let mut i = n
+        while i > 0 {
+            i -= 1
+            if e.k[i] != K_HTML {
+                if ipk(e.k[i], e.n[i]) != 0 { break }
+                continue
+            }
+            if is_heading(e.n[i]) {
+                els_pop_to(inout e, i, inout bad)
+                break
+            }
+        }
+        return
+    }
+    if one_of(tag, List["form", "caption", "col", "colgroup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "template", "select", "option", "optgroup", "applet", "marquee", "object", "body", "html", "head", "noscript", "frameset", "button", "rb", "rp", "rt", "rtc"]) {
+        bad = true
+        return
+    }
+    // any other end tag
+    let mut i = n
+    while i > 0 {
+        i -= 1
+        if e.k[i] == K_HTML && e.n[i] == tag {
+            els_pop_to(inout e, i, inout bad)
+            return
+        }
+        if els_special(e, i) { return }
+    }
+    stray = true
+}
+
+/// An end tag where the innermost open element is one of <svg> or <math>.
+fn foreign_end(inout e: Els, tag: List[u8], inout bad: bool, inout stray: bool) {
+    if is(tag, "p") || is(tag, "br") {
+        // these end the <svg>, up to an element whose content is HTML
+        while e.k.len() > 0 {
+            let top = e.k.len() - 1
+            let ip = ipk(e.k[top], e.n[top])
+            if ip == 3 {
+                bad = true
+                return
+            }
+            if e.k[top] == K_HTML || ip != 0 { break }
+            els_pop(inout e, inout bad)
+        }
+        if e.k.len() > 0 { html_end(inout e, tag, inout bad, inout stray) }
+        return
+    }
+    let mut i = e.k.len()
+    while i > 0 {
+        i -= 1
+        if e.k[i] == K_HTML {
+            html_end(inout e, tag, inout bad, inout stray)
+            return
+        }
+        if e.n[i] == tag {
+            els_pop_to(inout e, i, inout bad)
+            return
+        }
+    }
+    stray = true
+}
+
+fn odd_add(inout env: Env, tag: List[u8]) {
+    if env.odd.len() == 1 && env.odd[0] == 255 { return }
+    let mut i: usize = 0
+    while i < env.odd.len() {
+        let mut j = i
+        while j < env.odd.len() && env.odd[j] != 0 { j += 1 }
+        if escape.sub(env.odd, i, j) == tag { return }
+        i = j + 1
+    }
+    let mut nul = false
+    for b in tag {
+        if b == 0 || b == 255 { nul = true }
+    }
+    if nul || env.odd.len() + tag.len() > 300 {
+        env.odd = List.new()
+        env.odd.push(255)
+        return
+    }
+    for b in tag { env.odd.push(b) }
+    env.odd.push(0)
+}
+
+fn odd_has(env: Env, tag: List[u8]) -> bool {
+    if env.odd.len() == 1 && env.odd[0] == 255 { return true }
+    let mut i: usize = 0
+    while i < env.odd.len() {
+        let mut j = i
+        while j < env.odd.len() && env.odd[j] != 0 { j += 1 }
+        if escape.sub(env.odd, i, j) == tag { return true }
+        i = j + 1
+    }
+    false
+}
+
+// how a start tag was read (`env_start_tag`)
+const V_HTML: u8 = 0           // by HTML's rules: <title> and <script> hold text
+const V_FOREIGN: u8 = 1        // as an element of <svg> or <math>: they hold markup
+const V_UNKNOWN: u8 = 2        // one or the other
+
+/// What a start tag does to the document around the place (see `Env`), and how it was read.
+/// In <svg> and <math> a browser keeps a stack of open elements; an end tag closes the
+/// innermost element of its name; <p>, <div>, <b> and the like end the <svg>; in
+/// <foreignObject>, <desc>, <title> and the text elements of MathML the content is HTML,
+/// with its own open elements, until their end tag. Where the outcome depends on something
+/// the template's text does not say, the place is "not known" from then on.
+fn env_start_tag(inout env: Env, tag: List[u8], slash: u8, fnt: u8) -> u8 {
+    let noscript = is(tag, "noscript")
+    if env.unk {
+        if noscript { env.ns = true }
+        return V_UNKNOWN
+    }
+    if env.fs.len() > 0 {
+        let mut e = els_dec(env.fs)
+        let mut bad = false
+        let top = e.k.len() - 1
+        let ip = ipk(e.k[top], e.n[top])
+        let mut foreign = e.k[top] != K_HTML && ip == 0
+        if ip == 2 && (is(tag, "mglyph") || is(tag, "malignmark")) { foreign = true }
+        let mut nul = false
+        for b in tag {
+            if b == 0 { nul = true }
+        }
+        if nul || env.fs.len() > 800 || (ip == 3 && !is(tag, "svg")) {
+            set_unknown(inout env)
+            if noscript { env.ns = true }
+            return V_UNKNOWN
+        }
+        if foreign {
+            let font = is(tag, "font")
+            if (font && fnt == 2) {
+                set_unknown(inout env)
+                return V_UNKNOWN
+            }
+            if is_breakout(tag) || (font && fnt == 1) {
+                // the tag ends the <svg>, up to an element whose content is HTML, and is
+                // then read as HTML
+                while e.k.len() > 0 {
+                    let t2 = e.k.len() - 1
+                    let ip2 = ipk(e.k[t2], e.n[t2])
+                    if ip2 == 3 {
+                        set_unknown(inout env)
+                        return V_UNKNOWN
+                    }
+                    if e.k[t2] == K_HTML || ip2 != 0 { break }
+                    els_pop(inout e, inout bad)
+                }
+            } else {
+                if slash == 2 {
+                    set_unknown(inout env)
+                    return V_UNKNOWN
+                }
+                if slash == 0 { els_push(inout e, e.k[top], tag) }
+                env.fs = els_enc(e)
+                return V_FOREIGN
+            }
+        }
+        if e.k.len() > 0 {
+            html_start(inout e, tag, slash, inout bad)
+            if bad {
+                set_unknown(inout env)
+                if noscript { env.ns = true }
+                return V_UNKNOWN
+            }
+            env.fs = els_enc(e)
+            return V_HTML
+        }
+        // the outermost <svg> has ended: HTML content
+        env.fs = List.new()
+    }
+    if noscript { env.ns = true }
+    if is(tag, "select") && env.sel == 0 { env.sel = 1 }
+    if is(tag, "template") && env.sel != 0 { env.sel = 2 }
+    if is(tag, "svg") || is(tag, "math") {
+        if env.ns || env.sel != 0 || slash == 2 {
             set_unknown(inout env)
         } else if slash == 0 {
+            env.fs.push(if is(tag, "svg") { K_SVG } else { K_MATH })
             for b in tag { env.fs.push(b) }
             env.fs.push(0)
         }
+    } else if !html_name(tag) {
+        odd_add(inout env, tag)
     }
+    V_HTML
 }
 
 fn env_end_tag(inout env: Env, tag: List[u8]) {
@@ -1256,8 +1750,22 @@ fn env_end_tag(inout env: Env, tag: List[u8]) {
         env.nsm = 0
     }
     if is(tag, "select") && env.sel == 1 { env.sel = 0 }
-    if zone(env) == 1 {
-        if is(tag, "p") || is(tag, "br") || !fs_pop_to(inout env.fs, tag) { set_unknown(inout env) }
+    if env.unk || env.fs.len() == 0 { return }
+    let mut e = els_dec(env.fs)
+    let mut bad = false
+    let mut stray = false
+    if e.k[e.k.len() - 1] == K_HTML {
+        html_end(inout e, tag, inout bad, inout stray)
+    } else {
+        foreign_end(inout e, tag, inout bad, inout stray)
+    }
+    // an end tag that closes nothing here closes nothing at all, unless an element of its
+    // name may be open around the <svg>
+    if stray && (html_name(tag) || odd_has(env, tag)) { bad = true }
+    if bad {
+        set_unknown(inout env)
+    } else {
+        env.fs = els_enc(e)
     }
 }
 
@@ -1282,6 +1790,7 @@ fn ns_feed(inout st: State, c: u8) {
 
 fn name_done(inout st: State) {
     if is(st.tag, "meta") && is(st.attr, "http-equiv") { st.flags = st.flags | F_HTTP_EQUIV }
+    if !st.closing && st.env.fnt == 0 && is(st.tag, "font") && one_of(st.attr, List["color", "face", "size"]) { st.env.fnt = 1 }
 }
 
 /// The end of a tag (`>`): the content of a raw text element or of title/textarea begins, or
@@ -1297,16 +1806,34 @@ fn tag_end(inout st: State) -> Option[str] {
     let mut env = st.env.copy()
     let slash = env.slash
     env.slash = 0
-    let mut z = zone(env)
-    // in an element of <svg> whose content is HTML, the tag is read as in HTML, if that is
-    // where the place still is
-    if z == 1 && is_integration(fs_top(env.fs)) { z = 2 }
-    if closing { env_end_tag(inout env, tag) } else { env_start_tag(inout env, tag, slash) }
+    let fnt = env.fnt
+    env.fnt = 0
+    let mut v = V_HTML
+    if env.old {
+        // as 0.10.1: the tag is read by where the place was before it, and the place is
+        // not known from where 0.10.1 gave up (until there the two agree)
+        let mut oz = old_zone(env)
+        if oz == 1 && old_integration(old_top(env.ofs)) { oz = 2 }
+        if closing {
+            old_end_tag(inout env, tag)
+            env_end_tag(inout env, tag)
+        } else {
+            old_start_tag(inout env, tag, slash)
+            let now = env_start_tag(inout env, tag, slash, fnt)
+            v = if oz == 1 { V_FOREIGN } else if oz == 2 { V_UNKNOWN } else { V_HTML }
+            if oz == 2 && is(tag, "noscript") { env.ns = true }
+        }
+        if env.ou && !env.unk { set_unknown(inout env) }
+    } else if closing {
+        env_end_tag(inout env, tag)
+    } else {
+        v = env_start_tag(inout env, tag, slash, fnt)
+    }
     st = text_in(env)
     if closing { return None }
     if is(tag, "plaintext") { return Some("<plaintext> turns the rest of the page into text: it cannot be used in a template") }
     let code = is(tag, "script") || is(tag, "style")
-    if z == 1 {
+    if v == V_FOREIGN {
         // in <svg> and <math> the content of these elements is markup; it is followed as text
         // (`sh`), and tags in it end the following
         if is_raw_tag(tag) && slash != 1 {
@@ -1320,7 +1847,7 @@ fn tag_end(inout st: State) -> Option[str] {
     if is_raw_tag(tag) {
         // where the place may be in <svg>, <math> or (but for <script>) <select>, the content
         // may be markup
-        let unsure = z == 2 || (st.env.sel != 0 && !is(tag, "script"))
+        let unsure = v == V_UNKNOWN || (st.env.sel != 0 && !is(tag, "script"))
         st.mode = M_RAW
         if unsure { st.env.sh = 1 }
         if code {
@@ -1329,7 +1856,7 @@ fn tag_end(inout st: State) -> Option[str] {
         st.tag = tag
     } else if is_rcdata_tag(tag) {
         st.mode = M_RCDATA
-        if z == 2 || (st.env.sel != 0 && is(tag, "title")) { st.env.sh = 1 }
+        if v == V_UNKNOWN || (st.env.sel != 0 && is(tag, "title")) { st.env.sh = 1 }
         st.tag = tag
     }
     None
@@ -1384,7 +1911,7 @@ fn raw_feed(inout st: State, c: u8) -> Option[str] {
         let want = "![CDATA[".bytes()
         if c == want[(sh - 9) as usize] {
             if sh == 16 {
-                if zone(st.env) == 1 {
+                if in_foreign(st.env) {
                     st.env.sh = 20
                 } else {
                     st.env.lost = L_CDATA
@@ -1523,7 +2050,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
         st.mode = if c == 62 { M_TEXT } else { M_DECL }
         // `<![CDATA[` (these letters, right after `<!`) is a section that ends at `]]>` in
         // <svg> and <math>, and a declaration that ends at `>` in HTML
-        if first && c == 91 && zone(st.env) != 0 { st.aux.push(91) }
+        if first && c == 91 && (st.env.unk || in_foreign(st.env)) { st.aux.push(91) }
         return None
     }
     if m == M_DECL {
@@ -1531,7 +2058,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             st.aux.push(c)
             if is(st.aux, "[CDATA[") {
                 st.aux = List.new()
-                if zone(st.env) == 1 { st.mode = M_CDATA } else { st.env.lost = L_CDATA }
+                if in_foreign(st.env) { st.mode = M_CDATA } else { st.env.lost = L_CDATA }
                 return None
             }
             if !is_prefix_of(st.aux, "[CDATA[".bytes()) { st.aux = List.new() }
@@ -1749,8 +2276,8 @@ fn print_ctx(inout st: State) -> Result[u8, String] {
         if rc_partial(st) { return Err(String.from("a value right after `<` in a <script> or <style> could complete its end tag: put a space after the `<`")) }
         let lang = st.lx.lang
         if lang == LANG_FOREIGN {
-            if zone(st.env) == 1 { return Err(String.from("a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute")) }
-            return Err(String.from("a value inside a <script> or <style> that may be in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup there). Whether the place is in <svg> is not known after a <foreignObject>, <title> or <desc> with elements in it, after <p>, <div> and the other HTML elements inside <svg>, after an end tag in <svg> that closes nothing, and after an <svg> opened in one branch of an {{% if %}} (the same holds for a <style> in <select>): move the element before the <svg>, or put the data in a quoted `data-` attribute"))
+            if in_foreign(st.env) { return Err(String.from("a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute")) }
+            return Err(String.from("a value inside a <script> or <style> that may be in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup there). Whether the place is in <svg> is not known after a table, a form, a <select>, a <template> or a <noscript> in a <foreignObject>, <title> or <desc>, after a <b> or another formatting element that is left open there, after an end tag in <svg> that closes nothing and has the name of an HTML element, and after an <svg> opened in one branch of an {{% if %}} (see the README: what is followed in <svg>; the same holds for a <style> in <select>): move the element before the <svg>, or put the data in a quoted `data-` attribute"))
         }
         if lang == LANG_JS || lang == LANG_JSON { return js_ctx(inout st.lx, false) }
         if lang == LANG_CSS { return css_ctx(inout st.lx, false) }
@@ -2021,6 +2548,13 @@ fn parse_cond(p: P, toks: List[Tok], from: usize, line: u32, col: u32) -> Result
     Err(err(p, line, col, String.from("a condition is `name`, `not name`, `name == \"text\"` or `name != \"text\"`")))
 }
 
+/// A <font> whose attributes depend on the data: whether it has `color`, `face` or `size`
+/// (and so ends an <svg>) is not known.
+fn font_tag_varies(inout p: P) {
+    let m = p.st.mode
+    if m != M_TEXT && m != M_RCDATA && m != M_VALUE_DQ && m != M_VALUE_SQ && !p.st.closing && is(p.st.tag, "font") { p.st.env.fnt = 2 }
+}
+
 fn control_allowed(p: P, line: u32, col: u32, tag: str) -> Result[(), Error] {
     let m = p.st.mode
     if m == M_TEXT || m == M_IN_TAG || m == M_STRICT || m == M_AFTER_NAME || m == M_VALUE_DQ || m == M_VALUE_SQ { return Ok(()) }
@@ -2208,6 +2742,7 @@ fn parse_control(inout p: P, inner: String, line: u32, col: u32, inout nodes: Li
     }
     if word == String.from("if") {
         control_allowed(p, line, col, "if")?
+        font_tag_varies(inout p)
         let c = parse_cond(p, toks, 1, line, col)?
         p.depth += 1
         let node = parse_if(inout p, c, line, col)?
@@ -2217,6 +2752,7 @@ fn parse_control(inout p: P, inner: String, line: u32, col: u32, inout nodes: Li
     }
     if word == String.from("for") {
         control_allowed(p, line, col, "for")?
+        font_tag_varies(inout p)
         let ok = toks.len() == 4 && toks[1].kind == TK_WORD && toks[2].kind == TK_WORD && toks[2].text == String.from("in") && toks[3].kind == TK_WORD
         if !ok { return Err(err(p, line, col, String.from("a loop is {{% for item in items %}}"))) }
         let name = toks[1].text
@@ -2440,8 +2976,8 @@ fn parse_nodes(inout p: P) -> Result[Body, Error] {
     Ok(Body(nodes, T_EOF, None, p.line, p.col))
 }
 
-fn parse_unit(name: String, text: String) -> Result[Unit, Error] {
-    let mut p = P(name.copy(), text, 0, 1, 1, text_state(), List.new(), 0, List.new(), String.from(""), 0, 0, 0, 0)
+fn parse_unit(name: String, text: String, old: bool) -> Result[Unit, Error] {
+    let mut p = P(name.copy(), text, 0, 1, 1, start_state(old), List.new(), 0, List.new(), String.from(""), 0, 0, 0, 0)
     let b = parse_nodes(inout p)?
     if p.st.mode != M_TEXT {
         let place = where_is(p.st)
@@ -2794,11 +3330,26 @@ fn check_includes(units: List[Unit], name: String, nodes: List[Node]) -> Result[
 /// Parses every source, checks the HTML places of every value, applies the layouts and
 /// resolves the includes. The first error stops it.
 pub fn compile(sources: List[Source]) -> Result[Set, Error] {
+    match compile_as(sources.copy(), false) {
+        Ok(set) => Ok(set)
+        Err(e) => {
+            // 0.10.1 followed less of <svg> and <math>, and where it did not know the place
+            // it accepted templates that do not parse when they are followed: a set that
+            // it accepted is read its way
+            match compile_as(sources, true) {
+                Ok(set) => Ok(set)
+                Err(_) => Err(e)
+            }
+        }
+    }
+}
+
+fn compile_as(sources: List[Source], old: bool) -> Result[Set, Error] {
     let mut units: List[Unit] = List.new()
     for s in sources {
         if s.name.len() == 0 { return Err(Error(String.from(""), 0, 0, String.from("a template needs a name"))) }
         if find_unit(units, s.name).is_some() { return Err(Error(s.name.copy(), 0, 0, String.from("two templates have this name"))) }
-        units.push(parse_unit(s.name.copy(), s.text.copy())?)
+        units.push(parse_unit(s.name.copy(), s.text.copy(), old)?)
     }
     let mut linked: List[Unit] = List.new()
     for i in 0..units.len() {
@@ -2812,7 +3363,7 @@ pub fn compile(sources: List[Source]) -> Result[Set, Error] {
     for i in 0..linked.len() {
         if units[i].parent.len() > 0 || has_include(linked[i].nodes) {
             let mut fw = Fw(linked.copy(), linked[i].name.copy(), List.new(), List.new())
-            let mut st = text_state()
+            let mut st = start_state(old)
             follow(inout fw, linked[i].nodes, inout st)?
         }
     }
