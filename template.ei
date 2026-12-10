@@ -13,15 +13,21 @@
 //!     {% if user.admin %} .. {% else %} .. {% end %}
 //!     {% for item in items %} .. {% end %}
 //!     {% include "row" with item %}           another template of the set
-//!     {% extends "layout" %}  {% block main %} .. {% end %}
+//!     {% extends "layout" %}  {% block main %} .. {% super %} .. {% end %}
+//!     {% raw %} {{ not a tag }} {% end %}
+//!     {{ name | upper }}  {{- name -}}        a filter; white space around the tag left out
 //!     {# a comment #}
 //!
 //! The parser follows the HTML around every tag (which element, which attribute, inside which
 //! quotes) and decides, when the template is parsed, how each value is escaped: as text, as a
-//! quoted attribute value, as a whole URL (scheme allow-list) or as a part of a URL. A value
-//! in a place where no escaping is known to be safe is an error of the template, with its line
-//! and column: inside `<script>` and `<style>`, in an unquoted attribute value, in an
-//! event-handler or `style` attribute, in a tag or attribute name, in a comment, and the
+//! quoted or unquoted attribute value, as a whole URL (scheme allow-list) or as a part of a
+//! URL, as the content of a string or as a whole value in a `<script>` or an event-handler
+//! attribute, as (part of) a declaration's value or the content of a string in a `<style>` or
+//! a `style` attribute, or as text in a comment. For scripts and styles it also follows the
+//! script and the CSS (strings, comments, blocks, declarations), and where it cannot (after a
+//! `/` that may start a regular expression, say) it refuses the values that follow. A value in
+//! a place where no escaping is known to be safe is an error of the template, with its line
+//! and column: a tag or attribute name, a template literal, a selector, `url(..)`, and the
 //! others README.md lists. `{% if %}` and `{% for %}` must leave the HTML in the place where
 //! they began, so the place of a value never depends on the data.
 //!
@@ -36,6 +42,8 @@
 //! case) to find every place that does it.
 
 import template.escape
+import std.stream
+import std.time
 
 // ---------------------------------------------------------------- errors
 
@@ -254,7 +262,17 @@ impl[V: TemplateData] TemplateData for Map[String, V] {
 /// A dotted name in a tag (`user.name`; no segments: `.`, the data itself) and where it is.
 type Path = { segs: List[String], line: u32, col: u32 }
 
-type Expr = | PathExpr(p: Path) | Literal(s: String)
+/// One filter of `{{ name | filter }}`: `kind` is one of the FL_ constants, `arg` the text of
+/// `default "text"`.
+type Filter = { kind: u8, arg: String }
+
+const FL_UPPER: u8 = 1
+const FL_LOWER: u8 = 2
+const FL_TRIM: u8 = 3
+const FL_DEFAULT: u8 = 4
+const FL_LENGTH: u8 = 5
+
+type Expr = | PathExpr(p: Path) | Literal(s: String) | Piped(p: Path, fs: List[Filter])
 
 /// `[not] path [== "lit" | != "lit"]`; `cmp` is 0 (truth), 1 (==) or 2 (!=).
 type Cond = { negate: bool, path: Path, cmp: u8, lit: String }
@@ -264,6 +282,25 @@ const CTX_TEXT: u8 = 1
 const CTX_ATTR: u8 = 2
 const CTX_URL: u8 = 3
 const CTX_URL_PART: u8 = 4
+const CTX_JS_STR: u8 = 5         // inside a string literal of a <script> (JavaScript or JSON)
+const CTX_JS_VAL: u8 = 6         // a whole value in the code of a <script>: written as JSON
+const CTX_JSON_VAL: u8 = 7       // the same in a <script type="application/json">
+const CTX_CSS_STR: u8 = 8        // inside a string of a declaration's value in a <style>
+const CTX_CSS_VAL: u8 = 9        // (part of) a declaration's value in a <style>
+const CTX_ATTR_UNQ: u8 = 10      // inside an unquoted attribute value, after other text
+const CTX_ATTR_UNQ_WHOLE: u8 = 11 // a whole unquoted attribute value
+const CTX_URL_UNQ: u8 = 12       // a whole unquoted URL attribute value
+const CTX_COMMENT: u8 = 13       // inside an HTML comment
+const CTX_JS_STR_ATTR: u8 = 14   // the script and style places again, inside a quoted attribute
+const CTX_JS_VAL_ATTR: u8 = 15   // (an event handler, `style`): the result is then escaped as
+const CTX_CSS_STR_ATTR: u8 = 16  // an attribute value
+const CTX_CSS_VAL_ATTR: u8 = 17
+
+/// Whether the place takes a whole value as JSON (lists and records too).
+fn ctx_is_json(ctx: u8) -> bool { ctx == CTX_JS_VAL || ctx == CTX_JSON_VAL || ctx == CTX_JS_VAL_ATTR }
+
+/// The places that existed in 0.10.0 (their messages name "an attribute").
+fn ctx_is_old(ctx: u8) -> bool { ctx <= CTX_URL_PART }
 
 type Node =
     | Lit(text: String)
@@ -272,6 +309,7 @@ type Node =
     | For(name: String, list: Path, body: List[Node], empty: List[Node])
     | Include(name: String, with: Option[Path], line: u32, col: u32)
     | Block(name: String, body: List[Node], line: u32, col: u32)
+    | Super(line: u32, col: u32)
 
 type Unit = { name: String, nodes: List[Node], parent: String, parent_line: u32, parent_col: u32 }
 
@@ -306,6 +344,7 @@ const M_RAW: u8 = 13           // the content of script, style and the other raw
 const M_RCDATA: u8 = 14        // the content of title and textarea
 const M_STRICT: u8 = 15        // in a tag, after a conditional attribute: white space or `>` must follow
 const M_BANG: u8 = 16          // after `<!`
+const M_AFTER_UNQ: u8 = 17     // after a value that is a whole unquoted attribute value: white space or `>` must follow
 
 // what kind of attribute a quoted value belongs to
 const AK_PLAIN: u8 = 0
@@ -313,6 +352,8 @@ const AK_URL: u8 = 1
 const AK_RESOURCE: u8 = 2      // a URL the page loads code or a document from
 const AK_REFUSED: u8 = 3
 const AK_META_CONTENT: u8 = 4
+const AK_JS: u8 = 5            // an event handler: its value is script
+const AK_CSS: u8 = 6           // `style`: its value is a list of CSS declarations
 
 // where a URL attribute's value is
 const PH_START: u8 = 0         // nothing yet
@@ -324,10 +365,162 @@ const PH_UNSAFE: u8 = 4        // literal text no value may follow
 const F_HTTP_EQUIV: u8 = 1
 const F_DYNAMIC_CONTENT: u8 = 2
 
-/// Where in the HTML the parser is. Two states are the same place only if they are equal.
-type State = { mode: u8, tag: List[u8], closing: bool, attr: List[u8], ak: u8, phase: u8, flags: u8, aux: List[u8] }
+// what the content of a <script> or <style> is (decided by its `type` attribute)
+const LANG_NONE: u8 = 0
+const LANG_JS: u8 = 1
+const LANG_JSON: u8 = 2
+const LANG_CSS: u8 = 3
+const LANG_UNKNOWN: u8 = 4     // a type this library does not know, or one that depends on the data
+const LANG_FOREIGN: u8 = 5     // inside <svg> or <math>, where the content is read as markup
 
-fn text_state() -> State { State(M_TEXT, List.new(), false, List.new(), AK_PLAIN, PH_START, 0, List.new()) }
+// where in a script or a style sheet the parser is (the two share the numbers that mean the same)
+const LX_CODE: u8 = 0          // script: code; CSS: outside strings and comments
+const LX_DQ: u8 = 1
+const LX_SQ: u8 = 2
+const LX_DQ_ESC: u8 = 3        // after a backslash in a string
+const LX_SQ_ESC: u8 = 4
+const LX_TPL: u8 = 5           // script: a template literal
+const LX_TPL_ESC: u8 = 6
+const LX_SLASH: u8 = 7         // after a `/` that may start a comment
+const LX_LINE: u8 = 8          // script: a `//` comment
+const LX_BLOCK: u8 = 9         // a `/* */` comment
+const LX_BLOCK_STAR: u8 = 10
+const LX_POISON: u8 = 11       // the text can no longer be followed: no value until the script, style or attribute ends
+const LX_ESC: u8 = 12          // CSS: after a backslash outside a string
+const LX_URL_START: u8 = 13    // CSS: after `url(`
+const LX_URL: u8 = 14          // CSS: an unquoted URL
+const LX_URL_ESC: u8 = 15
+
+// why the text can no longer be followed
+const W_SLASH: u8 = 1
+const W_TPL: u8 = 2
+const W_NEWLINE: u8 = 3
+const W_HTMLC: u8 = 4
+const W_REF: u8 = 5
+const W_BRANCH: u8 = 6
+const W_CSS: u8 = 7
+const W_HASH: u8 = 8
+
+// CSS: what an open `(` or `[` is
+const N_SAFE: u8 = 1           // a function whose arguments are numbers, lengths and colours
+const N_OTHER: u8 = 2          // any other function
+const N_BRACKET: u8 = 3
+
+/// What the parser knows beyond the HTML: the language of a <script> or <style> (from its
+/// `type` attribute), whether it is inside <svg> or <math>, and where in the script or the
+/// style sheet it is. `lang`, `typed`, `bad` and `buf` are kept while a start tag is read,
+/// `lang` also in the element's content; the fields from `s` on are the script and CSS
+/// places, kept in the content of a <script> or <style> and in the quoted value of an
+/// event-handler or `style` attribute.
+type Lex = {
+    lang: u8, typed: bool, bad: bool, buf: List[u8], foreign: u8,
+    s: u8, why: u8, prev: List[u8],
+    braces: u8, nest: List[u8], pos: u8, at: bool, dyn: bool, val: bool,
+    id: List[u8], idesc: bool, prop: List[u8], propesc: bool, badprop: bool, escseen: bool
+}
+
+fn lex0() -> Lex {
+    Lex(LANG_NONE, false, false, List.new(), 0, LX_CODE, 0, List.new(), 0, List.new(), 0, false, false, false, List.new(), false, List.new(), false, false, false)
+}
+
+/// The start of a script, of a style sheet (`braces` 0) or of a `style` attribute (`braces` 1:
+/// it is the inside of a block).
+fn lex_reset(inout lx: Lex, braces: u8) {
+    lx.s = LX_CODE
+    lx.why = 0
+    lx.prev = List.new()
+    lx.braces = braces
+    lx.nest = List.new()
+    lx.pos = 0
+    lx.at = false
+    lx.dyn = false
+    lx.val = false
+    lx.id = List.new()
+    lx.idesc = false
+    lx.prop = List.new()
+    lx.propesc = false
+    lx.badprop = false
+    lx.escseen = false
+}
+
+/// The start of a tag: nothing is known about its `type` yet.
+fn lex_tag(inout lx: Lex) {
+    lx.lang = LANG_NONE
+    lx.typed = false
+    lx.bad = false
+    lx.buf = List.new()
+    lex_reset(inout lx, 0)
+}
+
+fn poison(inout lx: Lex, why: u8) {
+    lx.s = LX_POISON
+    lx.why = why
+}
+
+/// Where in the HTML the parser is. Two states are the same place only if they are equal.
+type State = { mode: u8, tag: List[u8], closing: bool, attr: List[u8], ak: u8, phase: u8, flags: u8, aux: List[u8], lx: Lex }
+
+fn text_state() -> State { State(M_TEXT, List.new(), false, List.new(), AK_PLAIN, PH_START, 0, List.new(), lex0()) }
+
+/// Whether `a` and `b` are the same place in the HTML (whatever they know about scripts and
+/// styles: `merge_lx` joins that).
+fn same(a: State, b: State) -> bool {
+    a.mode == b.mode && a.tag == b.tag && a.closing == b.closing && a.attr == b.attr && a.ak == b.ak && a.phase == b.phase && a.flags == b.flags && a.aux == b.aux
+}
+
+fn has_byte(b: List[u8], set: str) -> bool {
+    for x in b {
+        for y in set.bytes() {
+            if x == y { return true }
+        }
+    }
+    false
+}
+
+/// What is known about scripts and styles after a choice between two paths that ended with
+/// `a` and with `b`. Where the two differ in more than the name being read, nothing is known
+/// any more: a script or style place becomes one where no value may follow, a `type` one that
+/// is not known.
+fn merge_lx(a: Lex, b: Lex) -> Lex {
+    if a == b { return a }
+    let mut x = a.copy()
+    let mut y = b.copy()
+    x.prev = List.new()
+    y.prev = List.new()
+    x.id = List.new()
+    y.id = List.new()
+    x.idesc = false
+    y.idesc = false
+    x.prop = List.new()
+    y.prop = List.new()
+    x.propesc = false
+    y.propesc = false
+    x.val = false
+    y.val = false
+    x.dyn = false
+    y.dyn = false
+    x.badprop = false
+    y.badprop = false
+    let risky = a.prev != b.prev && (has_byte(a.prev, "-<!&") || has_byte(b.prev, "-<!&"))
+    if x == y && !risky {
+        // the same place; a name that the two paths spell differently is not known
+        x.idesc = a.idesc || b.idesc || a.id != b.id
+        if a.id == b.id { x.id = a.id.copy() }
+        x.propesc = a.propesc || b.propesc || a.prop != b.prop
+        if a.prop == b.prop { x.prop = a.prop.copy() }
+        x.val = a.val || b.val
+        x.dyn = a.dyn || b.dyn
+        x.badprop = a.badprop || b.badprop
+        return x
+    }
+    let mut out = lex0()
+    out.foreign = if a.foreign == b.foreign { a.foreign } else { 255 }
+    out.lang = LANG_UNKNOWN
+    out.typed = true
+    out.bad = true
+    poison(inout out, W_BRANCH)
+    out
+}
 
 fn is(b: List[u8], s: str) -> bool { b == s.bytes() }
 
@@ -367,8 +560,8 @@ fn is_rcdata_tag(t: List[u8]) -> bool { one_of(t, List["title", "textarea"]) }
 /// The kind of the attribute `attr` of element `tag` (both lower case) and, for a refused one,
 /// why a value cannot go there.
 fn classify(tag: List[u8], attr: List[u8]) -> (u8, str) {
-    if starts_with(attr, "on") { return (AK_REFUSED, "an event-handler attribute runs its value as script") }
-    if is(attr, "style") { return (AK_REFUSED, "a style attribute is CSS, which this library does not escape") }
+    if starts_with(attr, "on") { return (AK_JS, "an event-handler attribute runs its value as script") }
+    if is(attr, "style") { return (AK_CSS, "a style attribute is CSS") }
     if one_of(attr, List["srcset", "imagesrcset"]) { return (AK_REFUSED, "srcset holds several URLs, which this library does not check") }
     if is(attr, "srcdoc") { return (AK_REFUSED, "srcdoc holds a whole HTML document") }
     if is(attr, "ping") { return (AK_REFUSED, "ping holds several URLs, which this library does not check") }
@@ -468,7 +661,423 @@ fn resource_phase(aux: List[u8]) -> u8 {
     PH_PREFIX
 }
 
+// ---------------------------------------------------------------- following a script
+
+/// One byte of script (the content of a <script>, or the value of an event-handler attribute
+/// when `attr`). It tells strings, template literals and comments from code. Where that
+/// cannot be done by reading bytes, the place becomes LX_POISON and no value is accepted
+/// until the script ends: after a `/` that is neither `//` nor `/*` (a regular expression or
+/// a division), after `${` in a template literal, after a line end inside a string, after
+/// `-->`, `<!--` or `#` in code (HTML-like comments, a hashbang line, private names), and after
+/// `&` in an attribute (a character reference, which the browser decodes before the script is
+/// read) or `&` and a letter or `#` in a <script> (the same, should the <script> be inside
+/// <svg> or <math>).
+fn js_feed(inout lx: Lex, c: u8, attr: bool) {
+    if attr && c == 38 {
+        poison(inout lx, W_REF)
+        return
+    }
+    let s = lx.s
+    if s == LX_POISON { return }
+    if s == LX_CODE {
+        let n = lx.prev.len()
+        if n > 0 && lx.prev[n - 1] == 38 && (is_alpha(c) || c == 35) {
+            poison(inout lx, W_REF)
+            return
+        }
+        if c == 35 {
+            poison(inout lx, W_HASH)
+            return
+        }
+        if c == 62 && n >= 2 && lx.prev[n - 1] == 45 && lx.prev[n - 2] == 45 {
+            poison(inout lx, W_HTMLC)
+            return
+        }
+        if c == 45 && is(lx.prev, "<!-") {
+            poison(inout lx, W_HTMLC)
+            return
+        }
+        if c == 34 || c == 39 || c == 96 || c == 47 {
+            lx.s = if c == 34 { LX_DQ } else if c == 39 { LX_SQ } else if c == 96 { LX_TPL } else { LX_SLASH }
+            lx.prev = List.new()
+            return
+        }
+        lx.prev.push(c)
+        if lx.prev.len() > 3 { lx.prev = escape.sub(lx.prev, lx.prev.len() - 3, lx.prev.len()) }
+        return
+    }
+    if s == LX_SLASH {
+        if c == 47 {
+            lx.s = LX_LINE
+        } else if c == 42 {
+            lx.s = LX_BLOCK
+        } else {
+            poison(inout lx, W_SLASH)
+        }
+        return
+    }
+    if s == LX_DQ || s == LX_SQ {
+        let q: u8 = if s == LX_DQ { 34 } else { 39 }
+        if c == 92 {
+            lx.s = s + 2
+        } else if c == q {
+            lx.s = LX_CODE
+        } else if c == 10 || c == 13 {
+            poison(inout lx, W_NEWLINE)
+        }
+        return
+    }
+    if s == LX_DQ_ESC || s == LX_SQ_ESC {
+        lx.s = s - 2
+        return
+    }
+    if s == LX_TPL {
+        if c == 92 {
+            lx.s = LX_TPL_ESC
+        } else if c == 96 {
+            lx.s = LX_CODE
+            lx.prev = List.new()
+        } else if c == 123 && is(lx.prev, "$") {
+            poison(inout lx, W_TPL)
+        } else {
+            lx.prev = List.new()
+            lx.prev.push(c)
+        }
+        return
+    }
+    if s == LX_TPL_ESC {
+        lx.s = LX_TPL
+        lx.prev = List.new()
+        return
+    }
+    if s == LX_LINE {
+        // a line ends at LF, CR, U+2028 and U+2029 (E2 80 A8, E2 80 A9)
+        let n = lx.prev.len()
+        if c == 10 || c == 13 || ((c == 168 || c == 169) && n >= 2 && lx.prev[n - 2] == 226 && lx.prev[n - 1] == 128) {
+            lx.s = LX_CODE
+            lx.prev = List.new()
+            return
+        }
+        lx.prev.push(c)
+        if lx.prev.len() > 2 { lx.prev = escape.sub(lx.prev, lx.prev.len() - 2, lx.prev.len()) }
+        return
+    }
+    if s == LX_BLOCK {
+        if c == 42 { lx.s = LX_BLOCK_STAR }
+        return
+    }
+    if s == LX_BLOCK_STAR {
+        if c == 47 {
+            lx.s = LX_CODE
+            lx.prev = List.new()
+        } else if c != 42 {
+            lx.s = LX_BLOCK
+        }
+        return
+    }
+}
+
+fn poison_why(lx: Lex) -> str {
+    let w = lx.why
+    if w == W_SLASH { return "after a `/` that starts no comment (a regular expression or a division) this library cannot tell strings from code: set the value in a variable before that point" }
+    if w == W_TPL { return "after `${{` in a template literal (backquotes) this library cannot tell strings from code: set the value in a variable before that point" }
+    if w == W_NEWLINE { return "a string before it is not closed on its line" }
+    if w == W_HTMLC { return "`-->` or `<!--` before it starts an HTML-like comment in a script" }
+    if w == W_HASH { return "after a `#` in the code (a hashbang line or a private name) this library does not follow the script" }
+    if w == W_REF { return "after an `&` that may be a character reference (the browser decodes those before it reads the script or the style) this library cannot follow the text: write the character itself" }
+    if w == W_BRANCH { return "the {{% if %}} or {{% for %}} before it leaves the script or the style at different points" }
+    "the CSS before it cannot be followed (an unbalanced bracket or brace, a line end in a string, an escaped function name, or a quote inside `url(`)"
+}
+
+/// How a value at this point of a script is written, or why it cannot be. A value in code
+/// is a whole JSON value; the code after it is then read as after any other value.
+fn js_ctx(inout lx: Lex, attr: bool) -> Result[u8, String] {
+    let s = lx.s
+    let json = lx.lang == LANG_JSON
+    if s == LX_DQ || (s == LX_SQ && !json) { return Ok(if attr { CTX_JS_STR_ATTR } else { CTX_JS_STR }) }
+    if s == LX_CODE {
+        lx.prev = List.new()
+        if json { return Ok(CTX_JSON_VAL) }
+        return Ok(if attr { CTX_JS_VAL_ATTR } else { CTX_JS_VAL })
+    }
+    if s == LX_SQ { return Err(String.from("JSON has no single-quoted strings: a value cannot go in one")) }
+    if s == LX_DQ_ESC || s == LX_SQ_ESC { return Err(String.from("a value right after a backslash in a string of a script")) }
+    if s == LX_TPL || s == LX_TPL_ESC { return Err(String.from("a value in a template literal (backquotes) of a script cannot be made safe: use a quoted string and `+`")) }
+    if s == LX_SLASH { return Err(String.from("a value right after `/` in a script: it could start a comment or a regular expression")) }
+    if s == LX_LINE || s == LX_BLOCK || s == LX_BLOCK_STAR { return Err(String.from("a value in a comment of a script: use a template comment `{{# #}}`")) }
+    let why = poison_why(lx)
+    Err("a value cannot go here in the script: {why}")
+}
+
+// ---------------------------------------------------------------- following a style sheet
+
+fn css_safe_fn(name: List[u8]) -> bool {
+    one_of(name, List["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "calc", "min", "max", "clamp", "translate", "translatex", "translatey", "translatez", "translate3d", "scale", "scalex", "scaley", "rotate", "rotatex", "rotatey", "rotatez", "skew", "skewx", "skewy", "matrix", "perspective", "minmax", "repeat", "cubic-bezier", "steps"])
+}
+
+fn css_bad_property(name: List[u8]) -> bool { one_of(name, List["behavior", "-ms-behavior", "-moz-binding"]) }
+
+fn css_ident_byte(c: u8) -> bool { is_alpha(c) || (c >= 48 && c <= 57) || c == 45 || c == 95 || c >= 128 }
+
+fn css_new_decl(inout lx: Lex) {
+    lx.pos = 0
+    lx.at = false
+    lx.dyn = false
+    lx.badprop = false
+    lx.prop = List.new()
+    lx.propesc = false
+    lx.escseen = false
+}
+
+/// One byte of CSS (the content of a <style>, or the value of a `style` attribute when
+/// `attr`). It follows strings, comments, `url(..)`, brackets, blocks and, inside a block,
+/// whether the text is before or after the `:` of a declaration. Some(message) for text that
+/// a value before it makes unsafe; where the text cannot be followed the place becomes
+/// LX_POISON.
+fn css_feed(inout lx: Lex, c: u8, attr: bool) -> Option[str] {
+    if attr && c == 38 {
+        poison(inout lx, W_REF)
+        return None
+    }
+    let s = lx.s
+    if s == LX_POISON { return None }
+    if s == LX_DQ || s == LX_SQ {
+        let q: u8 = if s == LX_DQ { 34 } else { 39 }
+        if c == 92 {
+            lx.s = s + 2
+        } else if c == q {
+            lx.s = LX_CODE
+        } else if c == 10 || c == 13 || c == 12 {
+            poison(inout lx, W_NEWLINE)
+        }
+        return None
+    }
+    if s == LX_DQ_ESC || s == LX_SQ_ESC {
+        lx.s = s - 2
+        return None
+    }
+    if s == LX_BLOCK {
+        if c == 42 { lx.s = LX_BLOCK_STAR }
+        return None
+    }
+    if s == LX_BLOCK_STAR {
+        if c == 47 {
+            lx.s = LX_CODE
+        } else if c != 42 {
+            lx.s = LX_BLOCK
+        }
+        return None
+    }
+    if s == LX_ESC {
+        lx.s = LX_CODE
+        return None
+    }
+    if s == LX_URL_START {
+        if is_space(c) { return None }
+        if c == 34 || c == 39 {
+            lx.s = if c == 34 { LX_DQ } else { LX_SQ }
+            return None
+        }
+        lx.s = LX_URL
+    }
+    if lx.s == LX_URL {
+        if c == 41 {
+            let popped = lx.nest.pop()
+            lx.s = LX_CODE
+        } else if c == 92 {
+            lx.s = LX_URL_ESC
+        } else if c == 34 || c == 39 || c == 40 {
+            poison(inout lx, W_CSS)
+        }
+        return None
+    }
+    if s == LX_URL_ESC {
+        lx.s = LX_URL
+        return None
+    }
+    if s == LX_SLASH {
+        if c == 42 {
+            lx.s = LX_BLOCK
+            return None
+        }
+        // a `/` of its own; `c` is read as usual
+        lx.s = LX_CODE
+    }
+    let was_val = lx.val
+    lx.val = false
+    let last: u8 = if lx.prev.len() > 0 { lx.prev[0] } else { 0 }
+    lx.prev = List.new()
+    lx.prev.push(c)
+    if !attr && last == 38 && (is_alpha(c) || c == 35) {
+        poison(inout lx, W_REF)
+        return None
+    }
+    if css_ident_byte(c) {
+        if lx.id.len() < 40 { lx.id.push(lower(c)) } else { lx.idesc = true }
+        return None
+    }
+    let name = lx.id.copy()
+    let esc = lx.idesc
+    if c == 92 {
+        // an escape is part of a name (`\75 rl` is `url`); what the names of this declaration
+        // or selector are is no longer known
+        lx.idesc = true
+        lx.escseen = true
+        lx.s = LX_ESC
+        return None
+    }
+    if name.len() > 0 || esc {
+        lx.prop = name.copy()
+        lx.propesc = esc
+    }
+    lx.id = List.new()
+    lx.idesc = false
+    if c == 47 {
+        lx.s = LX_SLASH
+        return None
+    }
+    if c == 34 || c == 39 {
+        lx.s = if c == 34 { LX_DQ } else { LX_SQ }
+        return None
+    }
+    if c == 40 || c == 91 {
+        if c == 40 && (was_val || (esc && lx.dyn)) { return Some("a `(` after a name that a value is part of in CSS: a value cannot name a function") }
+        if (c == 40 && (esc || lx.escseen)) || lx.nest.len() >= 32 {
+            poison(inout lx, W_CSS)
+            return None
+        }
+        if c == 91 {
+            lx.nest.push(N_BRACKET)
+        } else if is(name, "url") {
+            lx.nest.push(N_OTHER)
+            lx.s = LX_URL_START
+        } else {
+            lx.nest.push(if css_safe_fn(name) { N_SAFE } else { N_OTHER })
+        }
+        return None
+    }
+    if c == 41 || c == 93 {
+        let n = lx.nest.len()
+        if n == 0 || ((c == 93) != (lx.nest[n - 1] == N_BRACKET)) {
+            poison(inout lx, W_CSS)
+            return None
+        }
+        let popped = lx.nest.pop()
+        return None
+    }
+    if c == 123 {
+        if lx.dyn { return Some("`{{` after a value in CSS: a value can only be (part of) the value of a declaration, not of a selector or an at-rule") }
+        if lx.nest.len() > 0 || lx.braces >= 200 {
+            poison(inout lx, W_CSS)
+            return None
+        }
+        lx.braces += 1
+        css_new_decl(inout lx)
+        return None
+    }
+    if c == 125 {
+        let base: u8 = if attr { 1 } else { 0 }
+        if lx.nest.len() > 0 || lx.braces <= base {
+            poison(inout lx, W_CSS)
+            return None
+        }
+        lx.braces -= 1
+        css_new_decl(inout lx)
+        return None
+    }
+    if c == 59 {
+        if lx.nest.len() == 0 { css_new_decl(inout lx) }
+        return None
+    }
+    if c == 58 {
+        if lx.nest.len() == 0 && lx.braces >= 1 && lx.pos == 0 && !lx.at {
+            lx.pos = 1
+            lx.badprop = lx.propesc || lx.escseen || css_bad_property(lx.prop)
+        }
+        return None
+    }
+    if c == 64 {
+        if lx.nest.len() == 0 && lx.pos == 0 { lx.at = true }
+        return None
+    }
+    None
+}
+
+/// How a value at this point of a style sheet is written, or why it cannot be: only in the
+/// value of a declaration (after the `:`, inside a block), as the content of a string that is
+/// not inside a function, or outside a string, where it may also be inside the functions of
+/// `css_safe_fn`.
+fn css_ctx(inout lx: Lex, attr: bool) -> Result[u8, String] {
+    let s = lx.s
+    if s == LX_POISON {
+        let why = poison_why(lx)
+        return Err("a value cannot go here in the CSS: {why}")
+    }
+    if s == LX_BLOCK || s == LX_BLOCK_STAR { return Err(String.from("a value in a CSS comment: use a template comment `{{# #}}`")) }
+    if s == LX_URL_START || s == LX_URL || s == LX_URL_ESC { return Err(String.from("a value in `url(..)` cannot be made safe by this library: a URL in CSS loads what it names")) }
+    if s == LX_SLASH || s == LX_ESC || s == LX_DQ_ESC || s == LX_SQ_ESC { return Err(String.from("a value right after `/` or a backslash in CSS")) }
+    if lx.braces == 0 || lx.at || lx.pos != 1 {
+        return Err(String.from("a value in CSS can only be (part of) the value of a declaration (`color: {{{{ c }}}}`), not of a selector, a property name or an at-rule"))
+    }
+    if lx.badprop { return Err(String.from("a value cannot go in this CSS property: it loads code (`behavior`, `-moz-binding`) or its name is not known (an escape, or a name that depends on the data)")) }
+    if s == LX_DQ || s == LX_SQ {
+        if lx.nest.len() > 0 { return Err(String.from("a value in a string inside a CSS function or brackets: there a string can be a URL")) }
+        lx.dyn = true
+        return Ok(if attr { CTX_CSS_STR_ATTR } else { CTX_CSS_STR })
+    }
+    for k in lx.nest {
+        if k != N_SAFE { return Err(String.from("a value inside this CSS function or bracket: outside a string, a value may only be inside rgb(), hsl(), calc() and the other functions that take numbers, lengths and colours")) }
+    }
+    lx.dyn = true
+    lx.val = true
+    // a name the value is part of is not known
+    lx.idesc = true
+    lx.prev = List.new()
+    Ok(if attr { CTX_CSS_VAL_ATTR } else { CTX_CSS_VAL })
+}
+
+fn is_type_attr(st: State) -> bool {
+    !st.closing && is(st.attr, "type") && (is(st.tag, "script") || is(st.tag, "style"))
+}
+
+/// What a <script> or <style> with this `type` holds. Browsers compare the whole text with
+/// their list (a `type` with parameters is not script), so this does too.
+fn lang_of(tag: List[u8], value: List[u8]) -> u8 {
+    let mut a: usize = 0
+    let mut b = value.len()
+    while a < b && is_space(value[a]) { a += 1 }
+    while b > a && is_space(value[b - 1]) { b -= 1 }
+    let t = escape.sub(value, a, b)
+    if is(tag, "style") {
+        if t.len() == 0 || is(t, "text/css") { return LANG_CSS }
+        return LANG_UNKNOWN
+    }
+    if t.len() == 0 || one_of(t, List["module", "text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript", "application/x-javascript", "text/x-javascript", "text/jscript"]) { return LANG_JS }
+    if one_of(t, List["application/json", "application/ld+json"]) { return LANG_JSON }
+    LANG_UNKNOWN
+}
+
+/// The end of an attribute value: a `type` of <script> or <style> is decided (the first one
+/// counts, as in a browser).
+fn type_done(inout st: State) {
+    if !is_type_attr(st) { return }
+    if !st.lx.typed {
+        st.lx.typed = true
+        st.lx.lang = if st.lx.bad { LANG_UNKNOWN } else { lang_of(st.tag, st.lx.buf) }
+    }
+    st.lx.buf = List.new()
+    st.lx.bad = false
+}
+
+fn type_byte(inout st: State, c: u8) {
+    if !is_type_attr(st) { return }
+    if c == 38 { st.lx.bad = true }
+    if st.lx.buf.len() < 64 { st.lx.buf.push(lower(c)) } else { st.lx.bad = true }
+}
+
 fn end_value(inout st: State) {
+    type_done(inout st)
+    lex_reset(inout st.lx, 0)
     st.mode = M_IN_TAG
     st.attr = List.new()
     st.ak = AK_PLAIN
@@ -486,13 +1095,28 @@ fn tag_end(inout st: State) -> Option[str] {
     if (st.flags & F_HTTP_EQUIV) != 0 && (st.flags & F_DYNAMIC_CONTENT) != 0 {
         return Some("a value in the content attribute of a <meta http-equiv> (it can redirect the page or set a policy)")
     }
+    if st.mode == M_VALUE_UNQ { type_done(inout st) }
     let closing = st.closing
     let tag = st.tag.copy()
+    let old = st.lx.copy()
     st = text_state()
+    // inside <svg> and <math> a browser reads the content of <script> and <style> as markup
+    let mut foreign = old.foreign
+    if is(tag, "svg") || is(tag, "math") {
+        if closing {
+            if foreign > 0 && foreign <= 200 { foreign -= 1 }
+        } else if foreign < 200 {
+            foreign += 1
+        }
+    }
+    st.lx.foreign = foreign
     if closing { return None }
     if is(tag, "plaintext") { return Some("<plaintext> turns the rest of the page into text: it cannot be used in a template") }
     if is_raw_tag(tag) {
         st.mode = M_RAW
+        if is(tag, "script") || is(tag, "style") {
+            st.lx.lang = if foreign != 0 { LANG_FOREIGN } else if old.typed { old.lang } else if is(tag, "script") { LANG_JS } else { LANG_CSS }
+        }
         st.tag = tag
     } else if is_rcdata_tag(tag) {
         st.mode = M_RCDATA
@@ -521,7 +1145,9 @@ fn raw_feed(inout st: State, c: u8) -> Option[str] {
     if st.aux == pat && (is_space(c) || c == 47 || c == 62) {
         // the end tag has begun
         let tag = st.tag.copy()
+        let foreign = st.lx.foreign
         st = text_state()
+        st.lx.foreign = foreign
         st.mode = M_IN_TAG
         st.tag = tag
         st.closing = true
@@ -535,6 +1161,13 @@ fn raw_feed(inout st: State, c: u8) -> Option[str] {
     }
     while st.aux.len() > 0 && !is_prefix_of(st.aux, pat) && !(script && is_prefix_of(st.aux, "<!--".bytes())) {
         st.aux = escape.sub(st.aux, 1, st.aux.len())
+    }
+    if st.mode == M_RAW {
+        if st.lx.lang == LANG_JS || st.lx.lang == LANG_JSON {
+            js_feed(inout st.lx, c, false)
+        } else if st.lx.lang == LANG_CSS {
+            return css_feed(inout st.lx, c, false)
+        }
     }
     None
 }
@@ -574,6 +1207,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             st.tag = List.new()
             st.tag.push(lower(c))
             st.closing = false
+            lex_tag(inout st.lx)
         } else if c == 47 {
             st.mode = M_END_OPEN
         } else if c == 33 {
@@ -592,6 +1226,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             st.tag = List.new()
             st.tag.push(lower(c))
             st.closing = true
+            lex_tag(inout st.lx)
         } else if c == 62 {
             st.mode = M_TEXT
         } else {
@@ -623,7 +1258,11 @@ fn feed(inout st: State, c: u8) -> Option[str] {
         // `<!--->` are whole comments, and `-->` or `--!>` ends one
         st.aux.push(c)
         if st.aux.len() > 5 { st.aux = escape.sub(st.aux, st.aux.len() - 5, st.aux.len()) }
-        if is(st.aux, "S>") || is(st.aux, "S->") || ends_with(st.aux, "-->") || ends_with(st.aux, "--!>") { st = text_state() }
+        if is(st.aux, "S>") || is(st.aux, "S->") || ends_with(st.aux, "-->") || ends_with(st.aux, "--!>") {
+            let lx = st.lx.copy()
+            st = text_state()
+            st.lx = lx
+        }
         return None
     }
     if m == M_RAW || m == M_RCDATA { return raw_feed(inout st, c) }
@@ -695,11 +1334,13 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             st.ak = k
             st.phase = PH_START
             st.aux = List.new()
+            lex_reset(inout st.lx, if k == AK_CSS { 1 } else { 0 })
             return None
         }
         if c == 62 { return tag_end(inout st) }
         if c == 60 || c == 61 || c == 96 { return Some("`<`, `=` or a backquote at the start of an unquoted attribute value") }
         st.mode = M_VALUE_UNQ
+        type_byte(inout st, c)
         return None
     }
     if m == M_VALUE_UNQ {
@@ -709,7 +1350,19 @@ fn feed(inout st: State, c: u8) -> Option[str] {
         }
         if c == 62 { return tag_end(inout st) }
         if c == 34 || c == 39 || c == 60 || c == 61 || c == 96 { return Some("a quote, `<`, `=` or a backquote in an unquoted attribute value") }
+        type_byte(inout st, c)
         return None
+    }
+    if m == M_AFTER_UNQ {
+        if is_space(c) {
+            end_value(inout st)
+            return None
+        }
+        if c == 62 {
+            end_value(inout st)
+            return tag_end(inout st)
+        }
+        return Some("after a value that is a whole unquoted attribute value there must be white space or `>`: put the attribute value in quotes to add text to it")
     }
     if m == M_VALUE_DQ || m == M_VALUE_SQ {
         let q: u8 = if m == M_VALUE_DQ { 34 } else { 39 }
@@ -717,6 +1370,12 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             end_value(inout st)
             return None
         }
+        if st.ak == AK_JS {
+            js_feed(inout st.lx, c, true)
+            return None
+        }
+        if st.ak == AK_CSS { return css_feed(inout st.lx, c, true) }
+        type_byte(inout st, c)
         return url_literal(inout st, c)
     }
     None
@@ -733,6 +1392,7 @@ fn where_is(st: State) -> str {
     if m == M_BEFORE_VALUE { return "an attribute, after `=`" }
     if m == M_VALUE_DQ || m == M_VALUE_SQ { return "a quoted attribute value" }
     if m == M_VALUE_UNQ { return "an unquoted attribute value" }
+    if m == M_AFTER_UNQ { return "a tag, right after a value that is a whole unquoted attribute value" }
     if m == M_COMMENT { return "an HTML comment" }
     if m == M_DECL || m == M_BANG { return "a `<!...>` or `<?...>` declaration" }
     if m == M_RAW {
@@ -753,6 +1413,41 @@ fn print_ctx(inout st: State) -> Result[u8, String] {
         if rc_partial(st) { return Err(String.from("a value right after `<` in a <title> or <textarea> could complete its end tag: write `&lt;`")) }
         return Ok(CTX_TEXT)
     }
+    if m == M_RAW && (is(st.tag, "script") || is(st.tag, "style")) {
+        let script = is(st.tag, "script")
+        if rc_partial(st) { return Err(String.from("a value right after `<` in a <script> or <style> could complete its end tag: put a space after the `<`")) }
+        let lang = st.lx.lang
+        if lang == LANG_FOREIGN { return Err(String.from("a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute")) }
+        if lang == LANG_JS || lang == LANG_JSON { return js_ctx(inout st.lx, false) }
+        if lang == LANG_CSS { return css_ctx(inout st.lx, false) }
+        if script { return Err(String.from("a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library")) }
+        return Err(String.from("a value inside a <style> whose `type` is not `text/css`, or depends on the data, cannot be made safe by this library"))
+    }
+    if m == M_COMMENT {
+        // right after `<!--`, or after a `-` or `!`, a value that is empty would let the next
+        // `>` end the comment, and one that is not would not
+        let n = st.aux.len()
+        if is(st.aux, "S") || (n > 0 && (st.aux[n - 1] == 45 || st.aux[n - 1] == 33)) {
+            return Err(String.from("a value right after `<!--`, `-` or `!` in an HTML comment could decide where the comment ends: put a space before it"))
+        }
+        return Ok(CTX_COMMENT)
+    }
+    if m == M_BEFORE_VALUE || m == M_VALUE_UNQ {
+        let (k, why) = classify(st.tag, st.attr)
+        let mut name = String.from("")
+        match String.from_bytes(st.attr) {
+            Ok(s) => { name = s }
+            Err(_) => {}
+        }
+        if k == AK_REFUSED { return Err("a value cannot go in the attribute `{name}`: {why}") }
+        if k == AK_PLAIN && m == M_VALUE_UNQ { return Ok(CTX_ATTR_UNQ) }
+        if (k == AK_PLAIN || k == AK_URL) && m == M_BEFORE_VALUE {
+            st.mode = M_AFTER_UNQ
+            return Ok(if k == AK_PLAIN { CTX_ATTR_UNQ_WHOLE } else { CTX_URL_UNQ })
+        }
+        if k == AK_URL { return Err("a value after other text in the unquoted URL attribute `{name}`: put the attribute value in quotes") }
+        return Err("a value in the unquoted value of the attribute `{name}` cannot be made safe: put the attribute value in quotes")
+    }
     if m == M_VALUE_DQ || m == M_VALUE_SQ {
         let (k, why) = classify(st.tag, st.attr)
         let mut name = String.from("")
@@ -761,6 +1456,13 @@ fn print_ctx(inout st: State) -> Result[u8, String] {
             Err(_) => {}
         }
         if k == AK_REFUSED { return Err("a value cannot go in the attribute `{name}`: {why}") }
+        if k == AK_JS || k == AK_CSS {
+            let r = if k == AK_JS { js_ctx(inout st.lx, true) } else { css_ctx(inout st.lx, true) }
+            return match r {
+                Ok(c) => Ok(c)
+                Err(m2) => Err("in the attribute `{name}`: {m2}")
+            }
+        }
         if k == AK_PLAIN { return Ok(CTX_ATTR) }
         if k == AK_META_CONTENT {
             st.flags = st.flags | F_DYNAMIC_CONTENT
@@ -791,16 +1493,24 @@ fn print_ctx(inout st: State) -> Result[u8, String] {
         return Err("a value cannot follow this text in the URL attribute `{name}`: begin the attribute with `/`, `?`, `#` or an allowed scheme (`https://host/`), so that the value cannot become part of the scheme")
     }
     let place = where_is(st)
-    if m == M_BEFORE_VALUE || m == M_VALUE_UNQ { return Err(String.from("a value in an unquoted attribute value cannot be made safe: put the attribute value in quotes")) }
     Err("a value cannot go in {place}")
 }
 
 fn can_join(start: State, e: State) -> bool {
-    (start.mode == M_IN_TAG || start.mode == M_STRICT || start.mode == M_AFTER_NAME) && (e.mode == M_ATTR_NAME || e.mode == M_AFTER_NAME || e.mode == M_VALUE_UNQ || e.mode == M_IN_TAG || e.mode == M_STRICT) && start.tag == e.tag && start.closing == e.closing && start.flags == e.flags
+    (start.mode == M_IN_TAG || start.mode == M_STRICT || start.mode == M_AFTER_NAME) && (e.mode == M_ATTR_NAME || e.mode == M_AFTER_NAME || e.mode == M_VALUE_UNQ || e.mode == M_AFTER_UNQ || e.mode == M_IN_TAG || e.mode == M_STRICT) && start.tag == e.tag && start.closing == e.closing && start.flags == e.flags
 }
 
 fn needs_strict(start: State, e: State) -> bool {
-    start.mode == M_STRICT || e.mode == M_ATTR_NAME || e.mode == M_VALUE_UNQ || e.mode == M_STRICT
+    start.mode == M_STRICT || e.mode == M_ATTR_NAME || e.mode == M_VALUE_UNQ || e.mode == M_AFTER_UNQ || e.mode == M_STRICT
+}
+
+/// What a path that ended at `e` inside a tag knows about the tag's `type` once its last
+/// attribute is complete.
+fn closed_lx(e: State) -> Lex {
+    let mut t = e.copy()
+    if t.mode == M_VALUE_UNQ || t.mode == M_AFTER_UNQ { type_done(inout t) }
+    lex_reset(inout t.lx, 0)
+    t.lx
 }
 
 /// The place after a choice between two paths that began at `start` and ended at `a` and at
@@ -808,11 +1518,16 @@ fn needs_strict(start: State, e: State) -> bool {
 /// places. Inside a tag, a path may add whole attributes: then only white space or `>` may
 /// follow.
 fn join2(start: State, a: State, b: State) -> Option[State] {
-    if a == b { return Some(a) }
-    let ja = a == start || can_join(start, a)
-    let jb = b == start || can_join(start, b)
+    if same(a, b) {
+        let mut out = a.copy()
+        out.lx = merge_lx(a.lx, b.lx)
+        return Some(out)
+    }
+    let ja = same(a, start) || can_join(start, a)
+    let jb = same(b, start) || can_join(start, b)
     if !ja || !jb { return None }
     let mut out = start.copy()
+    out.lx = merge_lx(closed_lx(a), closed_lx(b))
     out.attr = List.new()
     out.ak = AK_PLAIN
     out.phase = PH_START
@@ -823,7 +1538,7 @@ fn join2(start: State, a: State, b: State) -> Option[State] {
 
 // ---------------------------------------------------------------- the parser
 
-type P = { name: String, src: String, i: usize, line: u32, col: u32, st: State, fors: List[String], depth: u32, blocks: List[String], parent: String, parent_line: u32, parent_col: u32 }
+type P = { name: String, src: String, i: usize, line: u32, col: u32, st: State, fors: List[String], depth: u32, blocks: List[String], parent: String, parent_line: u32, parent_col: u32, ws_seen: usize, nblock: u32 }
 
 /// How deep `{% if %}`, `{% for %}` and `{% block %}` may nest (an `{% else if %}` counts).
 const MAX_NESTING: u32 = 64
@@ -875,7 +1590,10 @@ fn read_tag(inout p: P, close: u8, what: str) -> Result[String, Error] {
 
 fn is_word_byte(c: u8) -> bool { is_alpha(c) || (c >= 48 && c <= 57) || c == 95 || c == 46 }
 
-fn tokens(p: P, s: String, line: u32, col: u32) -> Result[List[Tok], Error] {
+fn tokens(p: P, s: String, line: u32, col: u32) -> Result[List[Tok], Error] { tokens2(p, s, line, col, false) }
+
+/// The tokens of a tag; `|` is one only in `{{ }}` (`pipes`).
+fn tokens2(p: P, s: String, line: u32, col: u32, pipes: bool) -> Result[List[Tok], Error] {
     let mut out: List[Tok] = List.new()
     let n = s.len()
     let mut i: usize = 0
@@ -892,6 +1610,9 @@ fn tokens(p: P, s: String, line: u32, col: u32) -> Result[List[Tok], Error] {
         } else if (c == 61 || c == 33) && i + 1 < n && s.byte(i + 1) == 61 {
             out.push(Tok(TK_OP, s.slice(i, i + 2)))
             i += 2
+        } else if c == 124 && pipes {
+            out.push(Tok(TK_OP, s.slice(i, i + 1)))
+            i += 1
         } else if is_word_byte(c) {
             let mut j = i
             while j < n && is_word_byte(s.byte(j)) { j += 1 }
@@ -988,10 +1709,49 @@ fn only_blank(nodes: List[Node]) -> bool {
     true
 }
 
+/// The filters after a name: `| upper`, `| lower`, `| trim`, `| length`, `| default "text"`.
+fn parse_filters(p: P, toks: List[Tok], line: u32, col: u32) -> Result[List[Filter], Error] {
+    let mut out: List[Filter] = List.new()
+    let mut i: usize = 1
+    while i < toks.len() {
+        let ok = toks[i].kind == TK_OP && toks[i].text == String.from("|") && i + 1 < toks.len() && toks[i + 1].kind == TK_WORD
+        if !ok { return Err(err(p, line, col, String.from("a filter is `{{{{ name | filter }}}}`: after `|` comes the filter's name"))) }
+        let w = toks[i + 1].text
+        i += 2
+        if w == String.from("default") {
+            if i >= toks.len() || toks[i].kind != TK_STR { return Err(err(p, line, col, String.from("the filter `default` takes a string: `{{{{ name | default \"none\" }}}}`"))) }
+            out.push(Filter(FL_DEFAULT, toks[i].text))
+            i += 1
+        } else if w == String.from("upper") {
+            out.push(Filter(FL_UPPER, String.from("")))
+        } else if w == String.from("lower") {
+            out.push(Filter(FL_LOWER, String.from("")))
+        } else if w == String.from("trim") {
+            out.push(Filter(FL_TRIM, String.from("")))
+        } else if w == String.from("length") {
+            out.push(Filter(FL_LENGTH, String.from("")))
+        } else {
+            return Err(err(p, line, col, "unknown filter `{w}` (the filters are upper, lower, trim, length and default \"text\"; no filter turns escaping off)"))
+        }
+    }
+    Ok(out)
+}
+
 fn parse_print(inout p: P, inner: String, line: u32, col: u32) -> Result[Node, Error] {
-    let toks = tokens(p, inner, line, col)?
-    if toks.len() != 1 || toks[0].kind == TK_OP { return Err(err(p, line, col, String.from("`{{{{ }}}}` takes one name (`user.name`) or one string"))) }
-    let e: Expr = if toks[0].kind == TK_STR { Literal(toks[0].text) } else { PathExpr(parse_path(p, toks[0].text, line, col)?) }
+    let toks = tokens2(p, inner, line, col, true)?
+    let mut piped = false
+    for t in toks {
+        if t.kind == TK_OP && t.text == String.from("|") { piped = true }
+    }
+    let mut e: Expr = Literal(String.from(""))
+    if piped {
+        if toks[0].kind != TK_WORD { return Err(err(p, line, col, String.from("a filter is `{{{{ name | filter }}}}`: before `|` comes a name"))) }
+        let path = parse_path(p, toks[0].text, line, col)?
+        e = Piped(path, parse_filters(p, toks, line, col)?)
+    } else {
+        if toks.len() != 1 || toks[0].kind == TK_OP { return Err(err(p, line, col, String.from("`{{{{ }}}}` takes one name (`user.name`) or one string"))) }
+        e = if toks[0].kind == TK_STR { Literal(toks[0].text) } else { PathExpr(parse_path(p, toks[0].text, line, col)?) }
+    }
     match print_ctx(inout p.st) {
         Ok(ctx) => Ok(Print(e, ctx, line, col))
         Err(why) => Err(err(p, line, col, why))
@@ -1039,16 +1799,18 @@ fn parse_if(inout p: P, c: Cond, line: u32, col: u32) -> Result[Node, Error] {
 }
 
 fn parse_for(inout p: P, name: String, list: Path, line: u32, col: u32) -> Result[Node, Error] {
-    let start = p.st.copy()
+    let mut start = p.st.copy()
     p.fors.push(name.copy())
     let b = parse_nodes(inout p)?
     let popped = p.fors.pop()
     if b.term == T_EOF { return Err(err(p, line, col, String.from("{{% for %}} has no {{% end %}}"))) }
-    if !(p.st == start) {
+    if !same(p.st, start) {
         let w0 = where_is(start)
         let w1 = where_is(p.st)
         return Err(err(p, line, col, "the body of this {{% for %}} starts in {w0} and ends in {w1}: it must end where it starts, because it is written any number of times"))
     }
+    p.st.lx = merge_lx(start.lx, p.st.lx)
+    start = p.st.copy()
     let mut empty: List[Node] = List.new()
     if b.term == T_ELSE {
         match b.cond {
@@ -1132,11 +1894,13 @@ fn parse_control(inout p: P, inner: String, line: u32, col: u32, inout nodes: Li
         p.blocks.push(name.copy())
         let start = p.st.copy()
         p.depth += 1
+        p.nblock += 1
         let b = parse_nodes(inout p)?
+        p.nblock -= 1
         p.depth -= 1
         if b.term == T_EOF { return Err(err(p, line, col, String.from("{{% block %}} has no {{% end %}}"))) }
         if b.term == T_ELSE { return Err(err(p, b.line, b.col, String.from("{{% else %}} in a {{% block %}}"))) }
-        if !(p.st == start) {
+        if !same(p.st, start) {
             let w1 = where_is(p.st)
             return Err(err(p, line, col, "this {{% block %}} ends in {w1}: a block must end in the text it starts in, because another template can replace it"))
         }
@@ -1152,7 +1916,111 @@ fn parse_control(inout p: P, inner: String, line: u32, col: u32, inout nodes: Li
         p.parent_col = col
         return Ok(None)
     }
-    Err(err(p, line, col, "unknown tag `{word}` (the tags are if, else, for, end, include, block, extends)"))
+    if word == String.from("super") {
+        text_only(p, line, col, "super")?
+        if toks.len() != 1 { return Err(err(p, line, col, String.from("{{% super %}} takes nothing"))) }
+        if p.parent.len() == 0 || p.nblock != 1 { return Err(err(p, line, col, String.from("{{% super %}} writes what the layout has in this block: it belongs in a block (not in a block inside one) of a template that {{% extends %}} a layout"))) }
+        if p.fors.len() > 0 { return Err(err(p, line, col, String.from("{{% super %}} cannot be used inside {{% for %}}: the layout's block would read the loop's names"))) }
+        nodes.push(Super(line, col))
+        return Ok(None)
+    }
+    if word == String.from("raw") {
+        if toks.len() != 1 { return Err(err(p, line, col, String.from("{{% raw %}} takes nothing"))) }
+        let from = p.i
+        let (stop, after, rtrim) = match find_raw_end(p.src, from) {
+            Some(x) => x
+            None => { return Err(err(p, line, col, String.from("{{% raw %}} has no {{% end %}}"))) }
+        }
+        // the text is the template's own: the HTML is followed through it as through any other
+        while p.i < stop {
+            match feed(inout p.st, p.src.byte(p.i)) {
+                Some(m) => { return Err(err(p, p.line, p.col, String.from(m))) }
+                None => {}
+            }
+            step(inout p)
+        }
+        if stop > from { nodes.push(Lit(p.src.slice(from, stop))) }
+        while p.i < after { step(inout p) }
+        if rtrim { skip_space(inout p) }
+        return Ok(None)
+    }
+    Err(err(p, line, col, "unknown tag `{word}` (the tags are if, else, for, end, include, block, extends, super, raw)"))
+}
+
+fn skip_space(inout p: P) {
+    while p.i < p.src.len() && is_space(p.src.byte(p.i)) { step(inout p) }
+}
+
+/// Whether a tag that trims the white space before it (`{{{{-`, `{{%-`) begins at `j`. (Not a
+/// comment: `{{#- note -#}}` was a plain comment before white-space control existed.)
+fn trims_before(src: String, j: usize) -> bool {
+    if j + 2 >= src.len() || src.byte(j) != 123 || src.byte(j + 2) != 45 { return false }
+    let d = src.byte(j + 1)
+    d == 123 || d == 37
+}
+
+/// The `{{% end %}}` that closes a `{{% raw %}}` whose text begins at `from`: where the text
+/// stops (before the white space that `{{%- end %}}` trims), where the tag ends, and whether it
+/// trims the white space after it (`{{% end -%}}`). Nothing else is a tag in between.
+fn find_raw_end(src: String, from: usize) -> Option[(usize, usize, bool)] {
+    let n = src.len()
+    let mut i = from
+    while i + 1 < n {
+        if src.byte(i) == 123 && src.byte(i + 1) == 37 {
+            let mut j = i + 2
+            let mut ltrim = false
+            let mut rtrim = false
+            if j < n && src.byte(j) == 45 {
+                ltrim = true
+                j += 1
+            }
+            while j < n && is_space(src.byte(j)) { j += 1 }
+            if j + 3 <= n && src.byte(j) == 101 && src.byte(j + 1) == 110 && src.byte(j + 2) == 100 {
+                j += 3
+                while j < n && is_space(src.byte(j)) { j += 1 }
+                if j < n && src.byte(j) == 45 {
+                    rtrim = true
+                    j += 1
+                }
+                if j + 1 < n && src.byte(j) == 37 && src.byte(j + 1) == 125 {
+                    let mut stop = i
+                    if ltrim {
+                        while stop > from && is_space(src.byte(stop - 1)) { stop -= 1 }
+                    }
+                    return Some((stop, j + 2, rtrim))
+                }
+            }
+        }
+        i += 1
+    }
+    None
+}
+
+/// Whether the tag at `i` (a `{{%`) is `{{% raw %}}`, the one control tag read inside a <script>
+/// or <style>.
+fn is_raw_tag_at(src: String, i: usize) -> bool {
+    let n = src.len()
+    let mut j = i + 2
+    if j < n && src.byte(j) == 45 { j += 1 }
+    while j < n && is_space(src.byte(j)) { j += 1 }
+    if !(j + 3 <= n && src.byte(j) == 114 && src.byte(j + 1) == 97 && src.byte(j + 2) == 119) { return false }
+    j += 3
+    j >= n || !is_word_byte(src.byte(j))
+}
+
+/// The text of a tag without the `-` of white-space control at its ends, and whether the
+/// white space after the tag is trimmed. (The white space before `{{{{-` is left out by
+/// `parse_nodes` before the tag is reached.)
+fn tag_inner(inner: String) -> (String, bool) {
+    let mut a: usize = 0
+    let mut b = inner.len()
+    if b > a && inner.byte(a) == 45 { a += 1 }
+    let mut rtrim = false
+    if b > a && inner.byte(b - 1) == 45 {
+        rtrim = true
+        b -= 1
+    }
+    (inner.slice(a, b), rtrim)
 }
 
 /// Nodes up to the end of the text or up to the `{% end %}` or `{% else %}` that closes them.
@@ -1162,6 +2030,18 @@ fn parse_nodes(inout p: P) -> Result[Body, Error] {
     let n = p.src.len()
     while p.i < n {
         let c = p.src.byte(p.i)
+        if is_space(c) && p.i >= p.ws_seen {
+            // white space before a tag that begins with `-` is not part of the template
+            let mut j = p.i
+            while j < n && is_space(p.src.byte(j)) { j += 1 }
+            if trims_before(p.src, j) {
+                if p.i > lit { nodes.push(Lit(p.src.slice(lit, p.i))) }
+                while p.i < j { step(inout p) }
+                lit = p.i
+                continue
+            }
+            p.ws_seen = j
+        }
         if c == 123 && p.i + 1 < n {
             let d = p.src.byte(p.i + 1)
             if d == 123 || d == 37 || d == 35 {
@@ -1173,21 +2053,22 @@ fn parse_nodes(inout p: P) -> Result[Body, Error] {
                     lit = p.i
                     continue
                 }
-                if p.st.mode == M_RAW && d == 123 {
-                    if is(p.st.tag, "script") { return Err(err(p, line, col, String.from("a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own"))) }
-                    if is(p.st.tag, "style") { return Err(err(p, line, col, String.from("a value inside <style> cannot be made safe by this library: use a class or a quoted `data-` attribute"))) }
-                }
-                if p.st.mode == M_RAW {
+                let in_code = p.st.mode == M_RAW && (is(p.st.tag, "script") || is(p.st.tag, "style"))
+                if p.st.mode == M_RAW && !(d == 123 && in_code) && !(d == 37 && is_raw_tag_at(p.src, p.i)) {
                     let place = where_is(p.st)
                     return Err(err(p, line, col, "a template tag in {place}: template tags are not read there. Move the script or style to a file of its own"))
                 }
                 if d == 123 {
-                    let inner = read_tag(inout p, 125, "`{{{{`")?
+                    let whole = read_tag(inout p, 125, "`{{{{`")?
+                    let (inner, rtrim) = tag_inner(whole)
+                    if rtrim { skip_space(inout p) }
                     nodes.push(parse_print(inout p, inner, line, col)?)
                     lit = p.i
                     continue
                 }
-                let inner = read_tag(inout p, 37, "`{{%`")?
+                let whole = read_tag(inout p, 37, "`{{%`")?
+                let (inner, rtrim) = tag_inner(whole)
+                if rtrim { skip_space(inout p) }
                 let done = parse_control(inout p, inner, line, col, inout nodes)?
                 lit = p.i
                 match done {
@@ -1208,7 +2089,7 @@ fn parse_nodes(inout p: P) -> Result[Body, Error] {
 }
 
 fn parse_unit(name: String, text: String) -> Result[Unit, Error] {
-    let mut p = P(name.copy(), text, 0, 1, 1, text_state(), List.new(), 0, List.new(), String.from(""), 0, 0)
+    let mut p = P(name.copy(), text, 0, 1, 1, text_state(), List.new(), 0, List.new(), String.from(""), 0, 0, 0, 0)
     let b = parse_nodes(inout p)?
     if p.st.mode != M_TEXT {
         let place = where_is(p.st)
@@ -1269,6 +2150,20 @@ fn block_names(nodes: List[Node], inout out: List[String]) {
     }
 }
 
+/// `nodes` with each `{% super %}` replaced by `inherited`, the layout's content of the block.
+/// (Not inside a block of its own: `{% super %}` is only accepted directly in a block.)
+fn with_super(nodes: List[Node], inherited: List[Node]) -> List[Node] {
+    let mut out: List[Node] = List.new()
+    for n in nodes {
+        match n {
+            Super(_, _) => { for x in inherited { out.push(x.copy()) } }
+            If(c, yes, no) => { out.push(If(c.copy(), with_super(yes, inherited), with_super(no, inherited))) }
+            _ => { out.push(n.copy()) }
+        }
+    }
+    out
+}
+
 /// `nodes` with each block replaced by the block of that name in `over`, when there is one.
 fn replace_blocks(nodes: List[Node], over: List[Node]) -> List[Node] {
     let mut out: List[Node] = List.new()
@@ -1281,7 +2176,7 @@ fn replace_blocks(nodes: List[Node], over: List[Node]) -> List[Node] {
                         Block(oname, obody, oline, ocol) => {
                             if oname == name && !found {
                                 found = true
-                                out.push(Block(oname.copy(), obody.copy(), oline, ocol))
+                                out.push(Block(oname.copy(), with_super(obody, replace_blocks(body, over)), oline, ocol))
                             }
                         }
                         _ => {}
@@ -1450,6 +2345,43 @@ fn kind_of(ck: Checker, unit: String, path: Path, root: List[String], env: List[
     }
 }
 
+/// Whether something of kind `k` can be printed at a place of kind `ctx`.
+fn check_printed(unit: String, whole: String, k: Kind, ctx: u8, line: u32, col: u32) -> Result[(), Error] {
+    match k {
+        KList => {
+            if !ctx_is_json(ctx) { return Err(Error(unit.copy(), line, col, "`{whole}` is a list: it cannot be printed (use {{% for %}})")) }
+        }
+        KRecord => {
+            if !ctx_is_json(ctx) { return Err(Error(unit.copy(), line, col, "`{whole}` is a record: print one of its fields")) }
+        }
+        KTrusted => {
+            if ctx != CTX_TEXT {
+                if ctx_is_old(ctx) { return Err(Error(unit.copy(), line, col, "`{whole}` is trusted HTML: it can only be printed in text, not in an attribute")) }
+                return Err(Error(unit.copy(), line, col, "`{whole}` is trusted HTML: it can only be printed in text"))
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// The kind a filter makes of a value of kind `k`, or why it cannot be applied. The same
+/// rules as `apply_filter` when the template is rendered.
+fn filtered_kind(f: u8, k: Kind) -> Result[Kind, String] {
+    if f == FL_DEFAULT { return Ok(k) }
+    match k {
+        KAny => Ok(KAny)
+        KScalar => Ok(KScalar)
+        KList => {
+            if f == FL_LENGTH { return Ok(KScalar) }
+            Err(String.from("this filter is for text, and this is a list"))
+        }
+        KRecord => Err(String.from("a filter cannot be applied to a record"))
+        KTrusted => Err(String.from("a filter cannot be applied to trusted HTML"))
+        KMissing(_) => Ok(k)
+    }
+}
+
 fn check_nodes(ck: Checker, unit: String, nodes: List[Node], root: List[String], env: List[Binding], depth: u32) -> Result[(), Error] {
     for n in nodes {
         match n {
@@ -1459,17 +2391,22 @@ fn check_nodes(ck: Checker, unit: String, nodes: List[Node], root: List[String],
                     Literal(_) => {}
                     PathExpr(path) => {
                         let whole = show_path(path)
-                        match kind_of(ck, unit, path, root, env)? {
-                            KList => { return Err(Error(unit.copy(), line, col, "`{whole}` is a list: it cannot be printed (use {{% for %}})")) }
-                            KRecord => { return Err(Error(unit.copy(), line, col, "`{whole}` is a record: print one of its fields")) }
-                            KTrusted => {
-                                if ctx != CTX_TEXT { return Err(Error(unit.copy(), line, col, "`{whole}` is trusted HTML: it can only be printed in text, not in an attribute")) }
+                        check_printed(unit, whole, kind_of(ck, unit, path, root, env)?, ctx, line, col)?
+                    }
+                    Piped(path, fs) => {
+                        let whole = show_path(path)
+                        let mut k = kind_of(ck, unit, path, root, env)?
+                        for f in fs {
+                            k = match filtered_kind(f.kind, k) {
+                                Ok(k2) => k2
+                                Err(m) => { return Err(Error(unit.copy(), line, col, "`{whole}`: {m}")) }
                             }
-                            _ => {}
                         }
+                        check_printed(unit, whole, k, ctx, line, col)?
                     }
                 }
             }
+            Super(_, _) => {}
             If(c, yes, no) => {
                 let whole = show_path(c.path)
                 let k = kind_of(ck, unit, c.path, root, env)?
@@ -1671,7 +2608,173 @@ fn scalar_text(v: Value) -> Result[String, String] {
     }
 }
 
+fn push_text(inout out: List[u8], s: str) {
+    for b in s.bytes() { out.push(b) }
+}
+
+/// Whether `s` is a JSON number (what an integer or a finite float prints as).
+fn json_number(s: String) -> bool {
+    let mut digits = false
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b >= 48 && b <= 57 {
+            digits = true
+        } else if !(b == 45 || b == 43 || b == 46 || b == 101 || b == 69) {
+            return false
+        }
+    }
+    digits
+}
+
+/// Appends `v` as JSON whose strings are written by `escape.js_string_into`, so that it holds
+/// no `<`, `>`, `&`, quote inside a string, or line separator: it can stand in a script and in
+/// a JSON data block. A float that is not finite is `null`. In script (`js`) a record with a
+/// key `__proto__` is an error: there an object literal with that key sets the prototype.
+fn json_into(inout out: List[u8], v: Value, js: bool) -> Result[(), String] {
+    match v {
+        Null => { push_text(inout out, "null") }
+        Bool(b) => { push_text(inout out, if b { "true" } else { "false" }) }
+        Int(n) => { for b in String.from_int(n).bytes() { out.push(b) } }
+        Float(x) => {
+            let t = "{x}"
+            if json_number(t) {
+                for b in t.bytes() { out.push(b) }
+            } else {
+                push_text(inout out, "null")
+            }
+        }
+        Text(s) => {
+            out.push(34)
+            escape.js_string_into(inout out, s.bytes())
+            out.push(34)
+        }
+        Trusted(s) => {
+            // inside a list or a record: text like any other
+            out.push(34)
+            escape.js_string_into(inout out, s.bytes())
+            out.push(34)
+        }
+        Items(xs) => {
+            out.push(91)
+            for i in 0..xs.len() {
+                if i > 0 { out.push(44) }
+                json_into(inout out, xs[i], js)?
+            }
+            out.push(93)
+        }
+        Record(fs) => {
+            out.push(123)
+            for i in 0..fs.len() {
+                if i > 0 { out.push(44) }
+                if js && fs[i].name == String.from("__proto__") { return Err(String.from("a record with a key `__proto__` cannot be written into a script (it would set the object's prototype)")) }
+                out.push(34)
+                escape.js_string_into(inout out, fs[i].name.bytes())
+                out.push(34)
+                out.push(58)
+                json_into(inout out, fs[i].value, js)?
+            }
+            out.push(125)
+        }
+    }
+    Ok(())
+}
+
+/// A whole value in script or in a JSON data block. Numbers, `true`, `false` and `null` get a
+/// space on each side, so that they cannot join the text around them (`x-{{ n }}` with -1).
+fn emit_json(inout out: List[u8], ctx: u8, v: Value) -> Result[(), String] {
+    let mut j: List[u8] = List.new()
+    let bare = match v {
+        Text(_) => false
+        Items(_) => false
+        Record(_) => false
+        Trusted(_) => { return Err(String.from("trusted HTML can only be printed in text")) }
+        _ => true
+    }
+    if bare { j.push(32) }
+    json_into(inout j, v, ctx != CTX_JSON_VAL)?
+    if bare { j.push(32) }
+    if ctx == CTX_JS_VAL_ATTR {
+        escape.html_into(inout out, j)
+    } else {
+        for b in j { out.push(b) }
+    }
+    Ok(())
+}
+
+fn upper_byte(b: u8) -> u8 { if b >= 97 && b <= 122 { b - 32 } else { b } }
+
+fn text_from(b: List[u8]) -> String {
+    match String.from_bytes(b) {
+        Ok(s) => s
+        Err(_) => String.from("")
+    }
+}
+
+/// One filter applied to a value. `upper` and `lower` change ASCII letters only.
+fn apply_filter(f: Filter, v: Value) -> Result[Value, String] {
+    if f.kind == FL_DEFAULT {
+        return match v {
+            Null => Ok(Text(f.arg.copy()))
+            Text(s) => Ok(Text(if s.len() == 0 { f.arg.copy() } else { s.copy() }))
+            other => Ok(other)
+        }
+    }
+    match v {
+        Null => Ok(Null)
+        Trusted(_) => Err(String.from("a filter cannot be applied to trusted HTML"))
+        Record(_) => Err(String.from("a filter cannot be applied to a record"))
+        Items(xs) => {
+            if f.kind == FL_LENGTH { return Ok(Int(xs.len() as i64)) }
+            Err(String.from("this filter is for text, and this is a list"))
+        }
+        other => {
+            let b = scalar_text(other)?.bytes()
+            let mut out: List[u8] = List.new()
+            if f.kind == FL_LENGTH {
+                // characters, not bytes
+                let mut n: i64 = 0
+                for x in b {
+                    if (x & 192) != 128 { n += 1 }
+                }
+                return Ok(Int(n))
+            }
+            if f.kind == FL_UPPER {
+                for x in b { out.push(upper_byte(x)) }
+            } else if f.kind == FL_LOWER {
+                for x in b { out.push(lower(x)) }
+            } else {
+                let mut a: usize = 0
+                let mut z = b.len()
+                while a < z && is_space(b[a]) { a += 1 }
+                while z > a && is_space(b[z - 1]) { z -= 1 }
+                out = escape.sub(b, a, z)
+            }
+            Ok(Text(text_from(out)))
+        }
+    }
+}
+
+/// Writes the value `v` at a place of kind `ctx`.
+fn print_value(inout out: List[u8], ctx: u8, v: Value) -> Result[(), String] {
+    if ctx_is_json(ctx) { return emit_json(inout out, ctx, v) }
+    match v {
+        Trusted(html) => {
+            if ctx != CTX_TEXT {
+                if ctx_is_old(ctx) { return Err(String.from("trusted HTML can only be printed in text, not in an attribute")) }
+                return Err(String.from("trusted HTML can only be printed in text"))
+            }
+            for b in html.bytes() { out.push(b) }
+        }
+        other => { emit(inout out, ctx, scalar_text(other)?.bytes()) }
+    }
+    Ok(())
+}
+
 fn emit(inout out: List[u8], ctx: u8, text: List[u8]) {
+    if ctx > CTX_URL_PART {
+        emit_new(inout out, ctx, text)
+        return
+    }
     if ctx == CTX_URL {
         let mut u: List[u8] = List.new()
         if escape.url_into(inout u, text) {
@@ -1683,6 +2786,47 @@ fn emit(inout out: List[u8], ctx: u8, text: List[u8]) {
         escape.url_part_into(inout out, text)
     } else {
         escape.html_into(inout out, text)
+    }
+}
+
+/// The places added in 0.10.1.
+fn emit_new(inout out: List[u8], ctx: u8, text: List[u8]) {
+    if ctx == CTX_JS_STR {
+        escape.js_string_into(inout out, text)
+    } else if ctx == CTX_CSS_STR {
+        escape.css_string_into(inout out, text)
+    } else if ctx == CTX_CSS_VAL {
+        if escape.css_value_is_safe(text) {
+            for b in text { out.push(b) }
+        } else {
+            push_text(inout out, escape.UNSAFE_CSS)
+        }
+    } else if ctx == CTX_JS_STR_ATTR || ctx == CTX_CSS_STR_ATTR || ctx == CTX_CSS_VAL_ATTR {
+        // the script or style escaping first, then the attribute's
+        let mut inner: List[u8] = List.new()
+        emit_new(inout inner, if ctx == CTX_JS_STR_ATTR { CTX_JS_STR } else if ctx == CTX_CSS_STR_ATTR { CTX_CSS_STR } else { CTX_CSS_VAL }, text)
+        escape.html_into(inout out, inner)
+    } else if ctx == CTX_ATTR_UNQ {
+        escape.attr_unquoted_into(inout out, text)
+    } else if ctx == CTX_ATTR_UNQ_WHOLE {
+        // an empty unquoted value would take the next attribute as its value
+        if text.len() == 0 { push_text(inout out, "\"\"") } else { escape.attr_unquoted_into(inout out, text) }
+    } else if ctx == CTX_URL_UNQ {
+        let mut u: List[u8] = List.new()
+        if !escape.url_into(inout u, text) {
+            u = List.new()
+            push_text(inout u, escape.UNSAFE_URL)
+        }
+        if u.len() == 0 { push_text(inout out, "\"\"") } else { escape.attr_unquoted_into(inout out, u) }
+    } else if ctx == CTX_COMMENT {
+        escape.comment_into(inout out, text)
+    } else if ctx == CTX_JS_VAL || ctx == CTX_JSON_VAL || ctx == CTX_JS_VAL_ATTR {
+        // a string written as a whole value (`{{ "text" }}` goes through `print_value`)
+        let mut j: List[u8] = List.new()
+        j.push(34)
+        escape.js_string_into(inout j, text)
+        j.push(34)
+        if ctx == CTX_JS_VAL_ATTR { escape.html_into(inout out, j) } else { for b in j { out.push(b) } }
     }
 }
 
@@ -1704,8 +2848,42 @@ fn cond_holds(sc: Scope, c: Cond) -> Result[bool, String] {
     Ok(if c.negate { !r } else { r })
 }
 
-fn render_nodes(set: Set, unit: String, nodes: List[Node], inout sc: Scope, inout out: List[u8], depth: u32) -> Result[(), Error] {
+/// A writer that is never written to: what `render` (which returns the whole text) passes
+/// where `render_to` passes its writer.
+type NoWriter = { n: u8 }
+
+impl stream.Writer for NoWriter {
+    fn write(inout self, data: List[u8]) -> Result[usize, stream.Error] { Ok(data.len()) }
+    fn write_by(inout self, data: List[u8], dl: time.Deadline) -> Result[usize, stream.Error] { Ok(data.len()) }
+    fn flush(inout self) -> Result[(), stream.Error] { Ok(()) }
+    fn flush_by(inout self, dl: time.Deadline) -> Result[(), stream.Error] { Ok(()) }
+}
+
+/// How much output `render_to` collects before it writes it.
+const CHUNK: usize = 4096
+
+/// Writes all of `out` to `w` and empties it.
+fn drain[W: stream.Writer](unit: String, inout out: List[u8], inout w: W) -> Result[(), Error] uses W.write {
+    let mut at: usize = 0
+    while at < out.len() {
+        let rest = if at == 0 { out.copy() } else { escape.sub(out, at, out.len()) }
+        match w.write(rest) {
+            Ok(n) => {
+                if n == 0 { return Err(Error(unit.copy(), 0, 0, String.from("the writer took no bytes"))) }
+                at += n
+            }
+            Err(e) => { return Err(Error(unit.copy(), 0, 0, "the writer failed: {e.message}")) }
+        }
+    }
+    out = List.new()
+    Ok(())
+}
+
+/// Writes `nodes` to `out`; once `out` holds `limit` bytes it is written to `w` and emptied
+/// (`limit` 0: never, `w` is not used).
+fn render_nodes[W: stream.Writer](set: Set, unit: String, nodes: List[Node], inout sc: Scope, inout out: List[u8], depth: u32, inout w: W, limit: usize) -> Result[(), Error] uses W.write {
     for n in nodes {
+        if limit > 0 && out.len() >= limit { drain(unit, inout out, inout w)? }
         match n {
             Lit(t) => { for b in t.bytes() { out.push(b) } }
             Print(e, ctx, line, col) => {
@@ -1716,27 +2894,36 @@ fn render_nodes(set: Set, unit: String, nodes: List[Node], inout sc: Scope, inou
                             Ok(x) => x
                             Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
                         }
-                        match v {
-                            Trusted(html) => {
-                                if ctx != CTX_TEXT { return Err(Error(unit.copy(), line, col, String.from("trusted HTML can only be printed in text, not in an attribute"))) }
-                                for b in html.bytes() { out.push(b) }
+                        match print_value(inout out, ctx, v) {
+                            Ok(_) => {}
+                            Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
+                        }
+                    }
+                    Piped(path, fs) => {
+                        let mut v = match resolve(sc, path) {
+                            Ok(x) => x
+                            Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
+                        }
+                        for f in fs {
+                            v = match apply_filter(f, v) {
+                                Ok(x) => x
+                                Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
                             }
-                            other => {
-                                match scalar_text(other) {
-                                    Ok(s) => { emit(inout out, ctx, s.bytes()) }
-                                    Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
-                                }
-                            }
+                        }
+                        match print_value(inout out, ctx, v) {
+                            Ok(_) => {}
+                            Err(m) => { return Err(Error(unit.copy(), line, col, m)) }
                         }
                     }
                 }
             }
+            Super(_, _) => {}
             If(c, yes, no) => {
                 let holds = match cond_holds(sc, c) {
                     Ok(b) => b
                     Err(m) => { return Err(Error(unit.copy(), c.path.line, c.path.col, m)) }
                 }
-                if holds { render_nodes(set, unit, yes, inout sc, inout out, depth)? } else { render_nodes(set, unit, no, inout sc, inout out, depth)? }
+                if holds { render_nodes(set, unit, yes, inout sc, inout out, depth, inout w, limit)? } else { render_nodes(set, unit, no, inout sc, inout out, depth, inout w, limit)? }
             }
             For(name, list, body, empty) => {
                 let v = match resolve(sc, list) {
@@ -1749,17 +2936,17 @@ fn render_nodes(set: Set, unit: String, nodes: List[Node], inout sc: Scope, inou
                     _ => { return Err(Error(unit.copy(), list.line, list.col, String.from("{{% for %}} needs a list"))) }
                 }
                 if items.len() == 0 {
-                    render_nodes(set, unit, empty, inout sc, inout out, depth)?
+                    render_nodes(set, unit, empty, inout sc, inout out, depth, inout w, limit)?
                 } else {
                     for i in 0..items.len() {
                         sc.frames.push(Frame(name.copy(), items[i].copy(), i, items.len()))
-                        let r = render_nodes(set, unit, body, inout sc, inout out, depth)
+                        let r = render_nodes(set, unit, body, inout sc, inout out, depth, inout w, limit)
                         let popped = sc.frames.pop()
                         r?
                     }
                 }
             }
-            Block(_, body, _, _) => { render_nodes(set, unit, body, inout sc, inout out, depth)? }
+            Block(_, body, _, _) => { render_nodes(set, unit, body, inout sc, inout out, depth, inout w, limit)? }
             Include(target, with, line, col) => {
                 if depth >= MAX_INCLUDE_DEPTH { return Err(Error(unit.copy(), line, col, String.from("includes are nested more than 64 deep (a template that includes itself without end?)"))) }
                 let root = match with {
@@ -1774,7 +2961,7 @@ fn render_nodes(set: Set, unit: String, nodes: List[Node], inout sc: Scope, inou
                 match find_unit(set.units, target) {
                     Some(ui) => {
                         let mut inner = Scope(root, List.new())
-                        render_nodes(set, set.units[ui].name, set.units[ui].nodes, inout inner, inout out, depth + 1)?
+                        render_nodes(set, set.units[ui].name, set.units[ui].nodes, inout inner, inout out, depth + 1, inout w, limit)?
                     }
                     None => { return Err(Error(unit.copy(), line, col, "no template named `{target}` to include")) }
                 }
@@ -1791,11 +2978,23 @@ fn render_value(set: Set, name: String, v: Value) -> Result[String, Error] {
     }
     let mut out: List[u8] = List.new()
     let mut sc = Scope(v, List.new())
-    render_nodes(set, set.units[ui].name, set.units[ui].nodes, inout sc, inout out, 0)?
+    let mut none = NoWriter(0)
+    render_nodes(set, set.units[ui].name, set.units[ui].nodes, inout sc, inout out, 0, inout none, 0)?
     match String.from_bytes(out) {
         Ok(s) => Ok(s)
         Err(_) => Err(Error(name.copy(), 0, 0, String.from("the output is not valid UTF-8")))
     }
+}
+
+fn render_value_to[W: stream.Writer](set: Set, name: String, v: Value, inout w: W) -> Result[(), Error] uses W.write {
+    let ui = match find_unit(set.units, name) {
+        Some(i) => i
+        None => { return Err(Error(name.copy(), 0, 0, String.from("no template with this name"))) }
+    }
+    let mut out: List[u8] = List.new()
+    let mut sc = Scope(v, List.new())
+    render_nodes(set, set.units[ui].name, set.units[ui].nodes, inout sc, inout out, 0, inout w, CHUNK)?
+    drain(set.units[ui].name, inout out, inout w)
 }
 
 impl Set {
@@ -1804,6 +3003,15 @@ impl Set {
     /// finds those before any data exists.
     fn render[T: TemplateData](self, name: str, data: T) -> Result[String, Error] {
         render_value(self, String.from(name), data.value())
+    }
+
+    /// The template `name` written with `data` to `w`, a few kilobytes at a time, so that a
+    /// large page is never held in memory as a whole. `w` is not flushed. Unlike `render`,
+    /// an error (of the data, or of the writer) can come after part of the page was written:
+    /// run `check_named` first, and treat an `Err` as a broken response. It needs the
+    /// capabilities that `w`'s `write` needs (`io` for the writers of `std.stream`).
+    fn render_to[T: TemplateData, W: stream.Writer](self, name: str, data: T, inout w: W) -> Result[(), Error] uses W.write {
+        render_value_to(self, String.from(name), data.value(), inout w)
     }
 
     /// The names of the templates in the set.
@@ -1819,6 +3027,14 @@ impl Template {
     fn render[T: TemplateData](self, data: T) -> Result[String, Error] {
         match render_value(self.set, String.from("main"), data.value()) {
             Ok(s) => Ok(s)
+            Err(e) => Err(Error(String.from(""), e.line, e.col, e.msg))
+        }
+    }
+
+    /// The template written with `data` to `w` (see `Set.render_to`).
+    fn render_to[T: TemplateData, W: stream.Writer](self, data: T, inout w: W) -> Result[(), Error] uses W.write {
+        match render_value_to(self.set, String.from("main"), data.value(), inout w) {
+            Ok(_) => Ok(())
             Err(e) => Err(Error(String.from(""), e.line, e.col, e.msg))
         }
     }

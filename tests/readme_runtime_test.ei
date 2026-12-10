@@ -34,7 +34,7 @@ fn main() uses io {
     show(set.render("article", Article(String.from("Tea & <cake>"), String.from("Ada L/1"), body)))
 
     // A template is refused when a value would land where no escaping is known to be safe.
-    match template.parse(String.from("<p>Hi</p>\n<script>var user = \"{{{{ name }}}}\";</script>")) {
+    match template.parse(String.from("<p>Hi</p>\n<script>var user = `{{{{ name }}}}`;</script>")) {
         Ok(_) => print("parsed")
         Err(e) => print(template.error_text(e))
     }

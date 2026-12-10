@@ -46,24 +46,13 @@ two conditional attributes: ok
 text that is not ASCII: ok
 svg link: ok
 -- refused: script and style
-script: 1:18: a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own
-script, second line: 3:11: a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own
-script type json: 1:33: a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own
 control tag in a script: 1:9: a template tag in a <script> element: template tags are not read there. Move the script or style to a file of its own
-style: 1:19: a value inside <style> cannot be made safe by this library: use a class or a quoted `data-` attribute
-script in svg: 1:14: a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own
-script closed in a string only: 1:31: a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own
+script in svg: 1:14: a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute
 comment opener in a script: 1:12: `<!--` inside <script> changes where the script ends: write it another way (`<\!--` in a string)
-upper case script: 1:9: a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own
 xmp: 1:6: a template tag in a raw text element (xmp, iframe, noembed, noframes): template tags are not read there. Move the script or style to a file of its own
 iframe content: 1:9: a template tag in a raw text element (xmp, iframe, noembed, noframes): template tags are not read there. Move the script or style to a file of its own
 plaintext: 1:11: <plaintext> turns the rest of the page into text: it cannot be used in a template
 -- refused: attributes
-unquoted value: 1:10: a value in an unquoted attribute value cannot be made safe: put the attribute value in quotes
-unquoted value, after text: 1:11: a value in an unquoted attribute value cannot be made safe: put the attribute value in quotes
-event handler: 1:13: a value cannot go in the attribute `onclick`: an event-handler attribute runs its value as script
-event handler, upper case: 1:21: a value cannot go in the attribute `onmouseover`: an event-handler attribute runs its value as script
-style attribute: 1:18: a value cannot go in the attribute `style`: a style attribute is CSS, which this library does not escape
 srcset: 1:14: a value cannot go in the attribute `srcset`: srcset holds several URLs, which this library does not check
 srcdoc: 1:17: a value cannot go in the attribute `srcdoc`: srcdoc holds a whole HTML document
 attribute name: 1:4: a value cannot go in a tag, between attributes
@@ -102,8 +91,6 @@ link href at the start: 1:30: a value cannot start the attribute `href`, which l
 object data at the start: 1:15: a value cannot start the attribute `data`, which loads code or a document: begin it with a path on this site (`/js/{{ name }}.js`) or with `https://host/`
 condition changes the URL's start: 1:10: the branches of this {% if %} leave the HTML at different points of a quoted attribute value (another attribute, or another part of a URL), so what follows would be escaped for the wrong place: move the whole attribute into each branch
 -- refused: comments and declarations
-comment: 1:6: a value cannot go in an HTML comment
-conditional comment: 1:13: a value cannot go in an HTML comment
 doctype: 1:11: a value cannot go in a `<!...>` or `<?...>` declaration
 processing instruction: 1:7: a value cannot go in a `<!...>` or `<?...>` declaration
 control tag in a comment: 1:6: {% if %} cannot be used in an HTML comment
@@ -134,7 +121,7 @@ stray quote in a tag: 1:13: a quote or `<` where an attribute name should be: a 
 unclosed value: 2:3: `{{` is not closed
 unclosed tag: 1:1: `{%` is not closed
 unclosed comment: 1:1: the comment {# #} is not closed
-unknown tag: 1:1: unknown tag `while` (the tags are if, else, for, end, include, block, extends)
+unknown tag: 1:1: unknown tag `while` (the tags are if, else, for, end, include, block, extends, super, raw)
 if without end: 1:1: {% if %} has no {% end %}
 end without if: 1:4: {% end %} without an open {% if %}, {% for %} or {% block %}
 else without if: 1:1: {% else %} without an open {% if %} or {% for %}
@@ -142,7 +129,7 @@ two else: 1:21: a second {% else %}
 bad name: 1:1: `a..b` is not a name (`user.name`, or `.` for the data itself)
 bad name 2: 1:1: `1a` is not a name (`user.name`, or `.` for the data itself)
 two names: 1:1: `{{ }}` takes one name (`user.name`) or one string
-pipe: 1:1: unexpected `|` in a tag
+pipe: 1:1: unknown filter `safe` (the filters are upper, lower, trim, length and default "text"; no filter turns escaping off)
 bad condition: 1:1: a condition is `name`, `not name`, `name == "text"` or `name != "text"`
 bad loop: 1:1: a loop is {% for item in items %}
 loop outside for: 1:1: `loop` only exists inside {% for %}

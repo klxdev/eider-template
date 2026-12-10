@@ -1,0 +1,183 @@
+-- script: accepted
+double-quoted string: ok
+single-quoted string: ok
+a whole value: ok
+after a string with escapes: ok
+after comments: ok
+after a closed template literal: ok
+type module: ok
+type text/javascript, upper case, spaces: ok
+unquoted type: ok
+JSON data block, a whole value: ok
+JSON data block, inside a string: ok
+a string holding </script written safely: ok
+raw braces in a script: ok
+less-than and a space before a value: ok
+-- script: refused
+template literal: 1:18: a value in a template literal (backquotes) of a script cannot be made safe: use a quoted string and `+`
+after a dollar and a brace in a template literal: 1:30: a value cannot go here in the script: after `${` in a template literal (backquotes) this library cannot tell strings from code: set the value in a variable before that point
+line comment: 1:12: a value in a comment of a script: use a template comment `{# #}`
+block comment: 1:12: a value in a comment of a script: use a template comment `{# #}`
+after a division or a regular expression: 1:27: a value cannot go here in the script: after a `/` that starts no comment (a regular expression or a division) this library cannot tell strings from code: set the value in a variable before that point
+after a division: 1:28: a value cannot go here in the script: after a `/` that starts no comment (a regular expression or a division) this library cannot tell strings from code: set the value in a variable before that point
+right after a slash: 1:20: a value right after `/` in a script: it could start a comment or a regular expression
+right after a backslash: 1:19: a value right after a backslash in a string of a script
+string not closed on its line: 2:14: a value cannot go here in the script: a string before it is not closed on its line
+after --> in code: 1:28: a value cannot go here in the script: `-->` or `<!--` before it starts an HTML-like comment in a script
+after # in code: 2:10: a value cannot go here in the script: after a `#` in the code (a hashbang line or a private name) this library does not follow the script
+after a character reference: 1:23: a value cannot go here in the script: after an `&` that may be a character reference (the browser decodes those before it reads the script or the style) this library cannot follow the text: write the character itself
+right after <: 1:16: a value right after `<` in a <script> or <style> could complete its end tag: put a space after the `<`
+inside the end tag: 1:24: a value right after `<` in a <script> or <style> could complete its end tag: put a space after the `<`
+a type that is not script: 1:33: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+a type with parameters: 1:56: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+importmap: 1:45: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+a type that depends on the data: 1:72: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+a conditional type: 1:56: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+a type with a character reference: 1:46: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+the first of two types counts: 1:50: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+single-quoted text in JSON: 1:40: JSON has no single-quoted strings: a value cannot go in one
+script in svg: 1:23: a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute
+script in math: 1:24: a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute
+script after svg is closed: ok
+control tag in a script: 1:9: a template tag in a <script> element: template tags are not read there. Move the script or style to a file of its own
+xmp is still refused: 1:6: a template tag in a raw text element (xmp, iframe, noembed, noframes): template tags are not read there. Move the script or style to a file of its own
+-- style: accepted
+a declaration's value: ok
+part of a value: ok
+in a string: ok
+in rgb() and calc(): ok
+inside @media: ok
+after a comment and a url(): ok
+after a quoted url(): ok
+after an escape in the value: ok
+type text/css: ok
+style attribute: ok
+style attribute, a string: ok
+style attribute, single quotes: ok
+after a conditional declaration: ok
+after a choice of values: ok
+-- style: refused
+a selector: 1:8: a value in CSS can only be (part of) the value of a declaration (`color: {{ c }}`), not of a selector, a property name or an at-rule
+part of a selector: 1:10: a value in CSS can only be (part of) the value of a declaration (`color: {{ c }}`), not of a selector, a property name or an at-rule
+a nested selector: 1:24: `{` after a value in CSS: a value can only be (part of) the value of a declaration, not of a selector or an at-rule
+a property name: 1:12: a value in CSS can only be (part of) the value of a declaration (`color: {{ c }}`), not of a selector, a property name or an at-rule
+a whole declaration: 1:11: in the attribute `style`: a value in CSS can only be (part of) the value of a declaration (`color: {{ c }}`), not of a selector, a property name or an at-rule
+an at-rule: 1:17: a value in CSS can only be (part of) the value of a declaration (`color: {{ c }}`), not of a selector, a property name or an at-rule
+an at-rule's condition: 1:27: a value in CSS can only be (part of) the value of a declaration (`color: {{ c }}`), not of a selector, a property name or an at-rule
+url(): 1:28: a value in `url(..)` cannot be made safe by this library: a URL in CSS loads what it names
+a quoted url(): 1:29: a value in a string inside a CSS function or brackets: there a string can be a URL
+a string in a function: 1:35: a value in a string inside a CSS function or brackets: there a string can be a URL
+another function: 1:24: a value inside this CSS function or bracket: outside a string, a value may only be inside rgb(), hsl(), calc() and the other functions that take numbers, lengths and colours
+a function name: 1:26: a `(` after a name that a value is part of in CSS: a value cannot name a function
+the end of a function name: 1:33: a `(` after a name that a value is part of in CSS: a value cannot name a function
+the start of a function name: 1:33: a `(` after a name that a value is part of in CSS: a value cannot name a function
+an attribute selector: 1:16: a value in CSS can only be (part of) the value of a declaration (`color: {{ c }}`), not of a selector, a property name or an at-rule
+a comment: 1:11: a value in a CSS comment: use a template comment `{# #}`
+behavior: 1:22: a value cannot go in this CSS property: it loads code (`behavior`, `-moz-binding`) or its name is not known (an escape, or a name that depends on the data)
+an escaped property name: 1:22: a value cannot go in this CSS property: it loads code (`behavior`, `-moz-binding`) or its name is not known (an escape, or a name that depends on the data)
+after an unbalanced bracket: 1:31: a value inside this CSS function or bracket: outside a string, a value may only be inside rgb(), hsl(), calc() and the other functions that take numbers, lengths and colours
+after a string not closed on its line: 2:10: a value cannot go here in the CSS: a string before it is not closed on its line
+after a quote inside url(): 1:41: a value cannot go here in the CSS: the CSS before it cannot be followed (an unbalanced bracket or brace, a line end in a string, an escaped function name, or a quote inside `url(`)
+after an escaped function name: 1:44: a value cannot go here in the CSS: the CSS before it cannot be followed (an unbalanced bracket or brace, a line end in a string, an escaped function name, or a quote inside `url(`)
+after a character reference in a style attribute: 1:26: in the attribute `style`: a value cannot go here in the CSS: after an `&` that may be a character reference (the browser decodes those before it reads the script or the style) this library cannot follow the text: write the character itself
+a declaration whose name may go on from a branch: 1:39: in the attribute `style`: a value cannot go in this CSS property: it loads code (`behavior`, `-moz-binding`) or its name is not known (an escape, or a name that depends on the data)
+a function whose name comes from a branch: 1:57: in the attribute `style`: a value cannot go here in the CSS: the CSS before it cannot be followed (an unbalanced bracket or brace, a line end in a string, an escaped function name, or a quote inside `url(`)
+after branches that end apart: 1:81: in the attribute `style`: a value cannot go here in the CSS: the {% if %} or {% for %} before it leaves the script or the style at different points
+a type that is not CSS: 1:36: a value inside a <style> whose `type` is not `text/css`, or depends on the data, cannot be made safe by this library
+style in svg: 1:24: a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute
+right after <: 1:20: a value right after `<` in a <script> or <style> could complete its end tag: put a space after the `<`
+control tag in a style: 1:8: a template tag in a <style> element: template tags are not read there. Move the script or style to a file of its own
+-- event handlers: accepted
+in a string: ok
+a whole value: ok
+single-quoted attribute: ok
+upper case name: ok
+a branch that leaves the script where it was: ok
+-- event handlers: refused
+unquoted: 1:20: a value in the unquoted value of the attribute `onclick` cannot be made safe: put the attribute value in quotes
+after a character reference: 1:27: in the attribute `onclick`: a value cannot go here in the script: after an `&` that may be a character reference (the browser decodes those before it reads the script or the style) this library cannot follow the text: write the character itself
+after an ampersand: 1:27: in the attribute `onclick`: a value cannot go here in the script: after an `&` that may be a character reference (the browser decodes those before it reads the script or the style) this library cannot follow the text: write the character itself
+template literal: 1:22: in the attribute `onclick`: a value in a template literal (backquotes) of a script cannot be made safe: use a quoted string and `+`
+after a division: 1:29: in the attribute `onclick`: a value cannot go here in the script: after a `/` that starts no comment (a regular expression or a division) this library cannot tell strings from code: set the value in a variable before that point
+after a branch that opens a string: 1:37: in the attribute `onclick`: a value cannot go here in the script: the {% if %} or {% for %} before it leaves the script or the style at different points
+after a loop that opens a string: 1:45: in the attribute `onclick`: a value cannot go here in the script: the {% if %} or {% for %} before it leaves the script or the style at different points
+-- unquoted attribute values: accepted
+a whole value: ok
+a whole value, then another attribute: ok
+after text: ok
+a whole URL: ok
+in a conditional attribute: ok
+-- unquoted attribute values: refused
+text after a whole value: 1:17: after a value that is a whole unquoted attribute value there must be white space or `>`: put the attribute value in quotes to add text to it
+two values: 1:17: a value cannot go in a tag, right after a value that is a whole unquoted attribute value
+a slash after a whole value: 1:21: after a value that is a whole unquoted attribute value there must be white space or `>`: put the attribute value in quotes to add text to it
+a URL after text: 1:12: a value after other text in the unquoted URL attribute `href`: put the attribute value in quotes
+a URL that loads code: 1:13: a value in the unquoted value of the attribute `src` cannot be made safe: put the attribute value in quotes
+an event handler: 1:12: a value in the unquoted value of the attribute `onclick` cannot be made safe: put the attribute value in quotes
+a style: 1:10: a value in the unquoted value of the attribute `style` cannot be made safe: put the attribute value in quotes
+srcset: 1:13: a value cannot go in the attribute `srcset`: srcset holds several URLs, which this library does not check
+meta content: 1:32: a value in the unquoted value of the attribute `content` cannot be made safe: put the attribute value in quotes
+a branch after a whole value: 1:17: {% if %} cannot be used in a tag, right after a value that is a whole unquoted attribute value
+-- comments: accepted
+a value: ok
+after text: ok
+-- comments: refused
+right after the opener: 1:5: a value right after `<!--`, `-` or `!` in an HTML comment could decide where the comment ends: put a space before it
+right after a dash: 1:9: a value right after `<!--`, `-` or `!` in an HTML comment could decide where the comment ends: put a space before it
+right after two dashes: 1:10: a value right after `<!--`, `-` or `!` in an HTML comment could decide where the comment ends: put a space before it
+right after --!: 1:11: a value right after `<!--`, `-` or `!` in an HTML comment could decide where the comment ends: put a space before it
+control tag in a comment: 1:6: {% if %} cannot be used in an HTML comment
+doctype: 1:11: a value cannot go in a `<!...>` or `<?...>` declaration
+-- templates without values there parse as before
+conditional type, no value: ok
+type from branches, no value: ok
+branches of a handler that end apart: ok
+loop in a handler: ok
+branches of a style that end apart: ok
+any script text: ok
+any style text: ok
+an svg in a branch: ok
+-- written
+script strings: <script>var a = "O\u0027Neil \u0022\u003cb\u003e\u0022 \u0026 \u003c\u002fscript\u003e \u005c \u2028é", b = 'O\u0027Neil \u0022\u003cb\u003e\u0022 \u0026 \u003c\u002fscript\u003e \u005c \u2028é';</script>
+script values: <script>var s = "O\u0027Neil \u0022\u003cb\u003e\u0022 \u0026 \u003c\u002fscript\u003e \u005c \u2028é", n =  -3 , x =  0.5 , inf =  null , on =  true , none =  null , e = "";</script>
+script lists and records: <script>var items = [{"name":"tea \u003c1\u003e","qty":2},{"name":"\u003c\u002fscript\u003e","qty":0}], tags = ["a\u0027b","c"], it = {"name":"one","qty":1};</script>
+the data itself: <script type="application/json">{"name":"one","qty":1}</script>
+JSON data block: <script type="application/json">{"s": "O\u0027Neil \u0022\u003cb\u003e\u0022 \u0026 \u003c\u002fscript\u003e \u005c \u2028é", "n":  -3 , "items": [{"name":"tea \u003c1\u003e","qty":2},{"name":"\u003c\u002fscript\u003e","qty":0}]}</script>
+a number after a minus: <script>var a = 1- -3 ;</script>
+a string literal: <script>var a = "it\u0027s \u003c\u002fscript\u003e", b = "a\u0022b";</script>
+trusted HTML in a script: check: 1:17: `html` is trusted HTML: it can only be printed in text
+trusted HTML in a script: render: 1:17: trusted HTML can only be printed in text
+trusted HTML in a script string: check: 1:18: `html` is trusted HTML: it can only be printed in text
+trusted HTML in a script string: render: 1:18: trusted HTML can only be printed in text
+style values: <style>p { color: unsafe-css; width: -3px; opacity: 0.5; height:  }</style>
+style strings: <style>p::before { content: "O\27 Neil \22 \3c b\3e \22  \26  \3c \2f script\3e  \5c   é" }</style>
+style attribute: <p style="width: -3px; color: unsafe-css; font-family: 'O\27 Neil \22 \3c b\3e \22  \26  \3c \2f script\3e  \5c   é'">x</p>
+a list in a style: check: 1:19: `tags` is a list: it cannot be printed (use {% for %})
+a list in a style: render: 1:19: a list cannot be printed (use {% for %})
+event handler: <button onclick="go('O\u0027Neil \u0022\u003cb\u003e\u0022 \u0026 \u003c\u002fscript\u003e \u005c \u2028é',  -3 , [&#34;a\u0027b&#34;,&#34;c&#34;], {&#34;name&#34;:&#34;one&#34;,&#34;qty&#34;:1})">x</button>
+event handler, single-quoted attribute: <button onclick='go("O\u0027Neil \u0022\u003cb\u003e\u0022 \u0026 \u003c\u002fscript\u003e \u005c \u2028é", &#34;O\u0027Neil \u0022\u003cb\u003e\u0022 \u0026 \u003c\u002fscript\u003e \u005c \u2028é&#34;)'>x</button>
+unquoted values: <p title=O&#39;Neil&#32;&#34;&#60;b&#62;&#34;&#32;&#38;&#32;&#60;&#47;script&#62;&#32;&#92;&#32; é class=c-O&#39;Neil&#32;&#34;&#60;b&#62;&#34;&#32;&#38;&#32;&#60;&#47;script&#62;&#32;&#92;&#32; é lang=-3 id="" data-x="">x</p>
+unquoted URLs: <a href=O&#39;Neil&#37;20&#37;22&#37;3Cb&#37;3E&#37;22&#37;20&#38;&#37;20&#37;3C&#47;script&#37;3E&#37;20&#37;5C&#37;20&#37;E2&#37;80&#37;A8&#37;C3&#37;A9>a</a><a href="">b</a><a href=&#35;unsafe-url>c</a><a href=&#47;a&#37;20b&#63;c&#61;d&#38;e>d</a>
+trusted HTML in an unquoted value: check: 1:10: `html` is trusted HTML: it can only be printed in text
+trusted HTML in an unquoted value: render: 1:10: trusted HTML can only be printed in text
+comment: <!-- O&#39;Neil &#34;&lt;b&gt;&#34; &amp; &lt;/script&gt; \  é / a &#45;&#45;&gt; b &#45;&#45;!&gt; c / &#45;3 -->
+parsed at compile time: <div class=card--3 style="width: -3px" onclick="open('O\u0027Neil \u0022\u003cb\u003e\u0022 \u0026 \u003c\u002fscript\u003e \u005c \u2028é', {&#34;name&#34;:&#34;one&#34;,&#34;qty&#34;:1})"><script>cards.push([{"name":"tea \u003c1\u003e","qty":2},{"name":"\u003c\u002fscript\u003e","qty":0}]);</script></div>
+-- data that does not fit
+a key __proto__ in a script: 1:17: a record with a key `__proto__` cannot be written into a script (it would set the object's prototype)
+a key __proto__ in a JSON data block: <script type="application/json">{"__proto__":"x"}</script>
+every kind of value: <script>var o = {"a":[null,false,-1.25,"\u003cb\u003e",{},[]]};</script>
+-- the escapers on their own
+js_string: a\u0027b\u0022c\u003c\u002fd\u003e\u0026\u005c -- \u000a\u2028é
+css_string: a\27 b\22 c\3c \2f d\3e \26 \5c  \2d \2d  \a  é
+attr_unquoted: a&#39;b&#34;c&#60;&#47;d&#62;&#38;&#92;&#32;--&#32;&#10; é
+attr_unquoted of nothing: ""
+comment: a &#45;&#45;&gt; b &lt;c&gt; &amp; d
+css_value `#ff8800`: #ff8800
+css_value `12.5%`: 12.5%
+css_value `Fira Sans, serif`: Fira Sans, serif
+css_value `red;`: refused
+css_value `url(x)`: refused
+css_value `a--b`: refused
+css_value `1px/2`: refused
+css_value `a:b`: refused
+css_value ``: 

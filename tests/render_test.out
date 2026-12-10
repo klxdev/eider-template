@@ -49,7 +49,7 @@ extends itself: b:1:1: `b` extends itself through `a`
 two extends: b:1:18: {% extends %} must be the first thing in a template, once
 same name twice: a: two templates have this name
 no name: a template needs a name
-error in the second template: b:2:9: a value in an unquoted attribute value cannot be made safe: put the attribute value in quotes
+error in the second template: b:2:4: a value cannot go in a tag, between attributes
 block override that opens a script: p:1:42: a template tag in a <script> element: template tags are not read there. Move the script or style to a file of its own
 -- data that does not fit
 missing field: ERROR 2:3: the data has no field `nope` here

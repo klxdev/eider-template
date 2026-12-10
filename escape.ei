@@ -9,8 +9,21 @@
 //!   normalized so that it holds no byte that needs quoting in an attribute, except `&` and `'`,
 //!   which `html` then escapes.
 //!
-//! None of these makes text safe inside `<script>`, `<style>`, an event-handler attribute, a
-//! `style` attribute or an unquoted attribute value; the template parser refuses values there.
+//! - `js_string`: the content of a JavaScript or JSON string literal (in a `<script>` or, after
+//!   `html`, in an event-handler attribute): everything but letters, digits, space and `_ - . ,`
+//!   becomes `\uXXXX`, so the result cannot end the string, the script element or a comment.
+//! - `css_string`: the content of a CSS string: everything but letters, digits and space becomes
+//!   a hexadecimal escape (`\3c `).
+//! - `css_value`: a CSS value outside a string is not escaped but checked (`css_value_is_safe`):
+//!   letters, digits, space and `# % . , - + _` only, and no `--`.
+//! - `attr_unquoted`: an unquoted attribute value: everything but letters, digits and `- _ .`
+//!   becomes a numeric character reference, so the result holds no white space, quote or `>`.
+//! - `comment`: text inside an HTML comment: as `html`, and `-` becomes `&#45;` (a comment has
+//!   no character references: the text is changed, but it cannot hold `-->`).
+//!
+//! `html`, `url` and `url_part` do not make text safe inside `<script>`, `<style>`, an
+//! event-handler attribute, a `style` attribute or an unquoted attribute value: each of those
+//! has its own function above, and the template parser picks it.
 
 /// What an unsafe URL is replaced by when a template is rendered: a fragment link that goes
 /// nowhere, easy to find in the output and in logs.
@@ -140,4 +153,143 @@ pub fn url(s: String) -> Option[String] {
     let mut out: List[u8] = List.new()
     if !url_into(inout out, s.bytes()) { return None }
     Some(text_of(out))
+}
+
+// ---------------------------------------------------------------- script, style, unquoted, comment
+
+/// What a CSS value that is not safe is replaced by when a template is rendered: an identifier
+/// that means nothing, so the declaration it is in is dropped or does nothing.
+pub const UNSAFE_CSS: str = "unsafe-css"
+
+fn low_hex(v: u8) -> u8 { if v < 10 { 48 + v } else { 87 + v } }
+
+/// Appends `s` as the content of a JavaScript or JSON string literal: ASCII letters, digits,
+/// space and `_ - . ,` stay, every other ASCII byte becomes `\u00XX` (so no quote, backslash,
+/// line end, `<`, `>`, `&`, `/`, backquote, `$` or brace is written), U+2028 and U+2029 become
+/// `\u2028` and `\u2029`, and other characters outside ASCII stay.
+pub fn js_string_into(inout out: List[u8], s: List[u8]) {
+    let n = s.len()
+    let mut i: usize = 0
+    while i < n {
+        let b = s[i]
+        if is_alnum(b) || b == 32 || b == 95 || b == 45 || b == 46 || b == 44 {
+            out.push(b)
+        } else if b < 128 {
+            push_str(inout out, "\\u00")
+            out.push(low_hex(b >> 4))
+            out.push(low_hex(b & 15))
+        } else if b == 226 && i + 2 < n && s[i + 1] == 128 && (s[i + 2] == 168 || s[i + 2] == 169) {
+            push_str(inout out, if s[i + 2] == 168 { "\\u2028" } else { "\\u2029" })
+            i += 2
+        } else {
+            out.push(b)
+        }
+        i += 1
+    }
+}
+
+/// `s` as the content of a JavaScript or JSON string literal (without the quotes).
+pub fn js_string(s: String) -> String {
+    let mut out: List[u8] = List.new()
+    js_string_into(inout out, s.bytes())
+    text_of(out)
+}
+
+/// Appends `s` as the content of a CSS string: ASCII letters, digits and space stay, every
+/// other ASCII byte becomes a hexadecimal escape followed by a space (`\22 `), NUL becomes
+/// `\fffd `, characters outside ASCII stay.
+pub fn css_string_into(inout out: List[u8], s: List[u8]) {
+    for b in s {
+        if is_alnum(b) || b == 32 || b >= 128 {
+            out.push(b)
+        } else if b == 0 {
+            push_str(inout out, "\\fffd ")
+        } else {
+            out.push(92)
+            if b >= 16 { out.push(low_hex(b >> 4)) }
+            out.push(low_hex(b & 15))
+            out.push(32)
+        }
+    }
+}
+
+/// `s` as the content of a CSS string (without the quotes).
+pub fn css_string(s: String) -> String {
+    let mut out: List[u8] = List.new()
+    css_string_into(inout out, s.bytes())
+    text_of(out)
+}
+
+/// Whether `s` can be written as a CSS value outside a string: only ASCII letters, digits,
+/// space, `# % . , - + _` and characters outside ASCII, and no `--`. Such a value holds no
+/// quote, bracket, `:`, `;`, `/`, backslash or brace: it cannot end its declaration, call a
+/// function, start a comment or name a URL.
+pub fn css_value_is_safe(s: List[u8]) -> bool {
+    for i in 0..s.len() {
+        let b = s[i]
+        let ok = is_alnum(b) || b == 32 || b == 35 || b == 37 || b == 46 || b == 44 || b == 45 || b == 43 || b == 95 || b >= 128
+        if !ok { return false }
+        if b == 45 && i > 0 && s[i - 1] == 45 { return false }
+    }
+    true
+}
+
+/// `s` itself when `css_value_is_safe`, else None.
+pub fn css_value(s: String) -> Option[String] {
+    if css_value_is_safe(s.bytes()) { Some(s) } else { None }
+}
+
+fn push_dec(inout out: List[u8], b: u8) {
+    if b >= 100 { out.push(48 + b / 100) }
+    if b >= 10 { out.push(48 + (b / 10) % 10) }
+    out.push(48 + b % 10)
+}
+
+/// Appends `s` for an unquoted attribute value: ASCII letters, digits and `- _ .` stay, every
+/// other ASCII byte becomes a numeric character reference (`&#32;`; NUL becomes `&#65533;`),
+/// characters outside ASCII stay. An empty `s` appends nothing: an attribute whose whole
+/// unquoted value is empty must be written `""` by the caller.
+pub fn attr_unquoted_into(inout out: List[u8], s: List[u8]) {
+    for b in s {
+        if is_alnum(b) || b == 45 || b == 95 || b == 46 || b >= 128 {
+            out.push(b)
+        } else if b == 0 {
+            push_str(inout out, "&#65533;")
+        } else {
+            out.push(38)
+            out.push(35)
+            push_dec(inout out, b)
+            out.push(59)
+        }
+    }
+}
+
+/// `s` for an unquoted attribute value; `""` (two quotes) when `s` is empty.
+pub fn attr_unquoted(s: String) -> String {
+    if s.len() == 0 { return String.from("\"\"") }
+    let mut out: List[u8] = List.new()
+    attr_unquoted_into(inout out, s.bytes())
+    text_of(out)
+}
+
+/// Appends `s` for the inside of an HTML comment: as `html_into`, and `-` becomes `&#45;`. A
+/// comment has no character references, so a reader of the page's source sees `&#45;`; what
+/// matters is that the result holds no `-`, `<` or `>` and so cannot end the comment.
+pub fn comment_into(inout out: List[u8], s: List[u8]) {
+    for b in s {
+        if b == 45 {
+            push_str(inout out, "&#45;")
+        } else {
+            let mut one: List[u8] = List.new()
+            one.push(b)
+            html_into(inout out, one)
+        }
+    }
+}
+
+/// `s` for the inside of an HTML comment.
+pub fn comment(s: String) -> String {
+    let mut out: List[u8] = List.new()
+    comment_into(inout out, s.bytes())
+    text_of(out)
 }

@@ -162,7 +162,7 @@ fn main() uses io {
     set_err("two extends", List[template.source("a", "x"), template.source("b", "{{% extends \"a\" %}}{{% extends \"a\" %}}")])
     set_err("same name twice", List[template.source("a", "x"), template.source("a", "y")])
     set_err("no name", List[template.source("", "x")])
-    set_err("error in the second template", List[template.source("a", "x"), template.source("b", "<p>\n<a href={{{{ u }}}}>")])
+    set_err("error in the second template", List[template.source("a", "x"), template.source("b", "<p>\n<a {{{{ u }}}}>")])
     set_err("block override that opens a script", List[template.source("base", "{{% block a %}}{{% end %}}"), template.source("p", "{{% extends \"base\" %}}{{% block a %}}<script>{{% end %}}")])
 
     print("-- data that does not fit")

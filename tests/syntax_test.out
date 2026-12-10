@@ -1,0 +1,74 @@
+-- raw
+tags as text: [<p>{{ title }} {% if on %} {# no #}</p>]
+the text is followed as HTML: [<p title="Tea &amp; &lt;cake&gt;">x</p>]
+in a script: [<script>var o = {{a: 1}};</script>]
+a value after raw text in a string: [<script>var s = "{{x}} Tea \u0026 \u003ccake\u003e";</script>]
+raw with white-space control: [<p>{{ a }}</p>]
+raw without end: parse: 1:1: {% raw %} has no {% end %}
+raw with an argument: parse: 1:1: {% raw %} takes nothing
+raw text that breaks the HTML: parse: 1:13: a quote or `<` where an attribute name should be: a quote is missing or unbalanced before this point
+empty raw: [ab]
+-- white-space control
+before and after a value: [<p>Tea &amp; &lt;cake&gt;</p>]
+before only: [<p>Tea &amp; &lt;cake&gt;  </p>]
+after only: [<p>  Tea &amp; &lt;cake&gt;</p>]
+around a loop: [<ul>
+  <li>a</li>
+  <li>b&lt;</li>
+  <li>c</li>
+</ul>]
+after the tags of a loop: [<ul><li>a</li>
+<li>b&lt;</li>
+<li>c</li>
+</ul>]
+if and else: [ayesb]
+a string value: [<p>x</p>]
+inside a conditional attribute: [<input checked>]
+an attribute whose space is trimmed is refused: parse: 1:8: {% if %} cannot be used in a tag name
+in a script, a line comment then runs on: parse: 2:3: a value in a comment of a script: use a template comment `{# #}`
+a comment tag is not white-space control: [<p>  </p>]
+a dash alone: parse: 1:1: `{{ }}` takes one name (`user.name`) or one string
+a minus inside: parse: 1:1: unexpected `-` in a tag
+-- filters
+upper, lower, trim: [TEA &amp; &lt;CAKE&gt;|tea &amp; &lt;cake&gt;|two words|]
+chained: [<p title="TWO WORDS">NONE</p>]
+default for an absent value: [-|Tea &amp; &lt;cake&gt;]
+default text is escaped: [&lt;none&gt;]
+length: [3 tags, 12 characters]
+in a URL: [<a href="/t/tea%20%26%20%3Ccake%3E">x</a>]
+in a script: [<script>var t = "TEA \u0026 \u003cCAKE\u003e", n =  3 ;</script>]
+in a loop: [AB&lt;C]
+a filter on a number: [12]
+unknown filter: parse: 1:1: unknown filter `safe` (the filters are upper, lower, trim, length and default "text"; no filter turns escaping off)
+no filter name: parse: 1:1: a filter is `{{ name | filter }}`: after `|` comes the filter's name
+default without text: parse: 1:1: the filter `default` takes a string: `{{ name | default "none" }}`
+a filter on a string: parse: 1:1: a filter is `{{ name | filter }}`: before `|` comes a name
+upper on a list: check: 1:1: `tags`: this filter is for text, and this is a list
+upper on a list: 1:1: this filter is for text, and this is a list
+a filter on trusted HTML: check: 1:1: `html`: a filter cannot be applied to trusted HTML
+a filter on trusted HTML: 1:1: a filter cannot be applied to trusted HTML
+default keeps trusted HTML: [<i>x</i>]
+a filter on the data: check: 1:1: `.`: a filter cannot be applied to a record
+a filter on the data: 1:1: a filter cannot be applied to a record
+a name that does not exist: check: 1:1: `nope`: the data has no field `nope` here
+a name that does not exist: 1:1: the data has no field `nope` here
+a pipe in a condition: parse: 1:1: unexpected `|` in a tag
+-- super
+the layout's block, then more: [<title>Tea &amp; &lt;cake&gt; - Site</title><main><p>default 12</p></main>]
+twice, and in a condition: [<title>Site</title><main><p>default 12</p><hr><p>default 12</p></main>]
+through two layouts: [<title>Tea &amp; &lt;cake&gt; / Shop / Site</title><main><p>default 12</p></main>]
+a block inside the layout's block: [<main><div><h1>New</h1></div></main>]
+outside a block: compile: page:1:23: {% super %} writes what the layout has in this block: it belongs in a block (not in a block inside one) of a template that {% extends %} a layout
+in a layout: compile: layout:1:14: {% super %} writes what the layout has in this block: it belongs in a block (not in a block inside one) of a template that {% extends %} a layout
+in a loop: compile: page:1:58: {% super %} cannot be used inside {% for %}: the layout's block would read the loop's names
+in a block inside a block: compile: page:1:56: {% super %} writes what the layout has in this block: it belongs in a block (not in a block inside one) of a template that {% extends %} a layout
+with an argument: compile: page:1:39: {% super %} takes nothing
+a field named super is still a field: check: 1:1: `super`: the data has no field `super` here
+a field named super is still a field: 1:1: the data has no field `super` here
+-- render_to
+a buffer: 109789 bytes, equal to render: true
+a writer that takes 7 bytes at a time: 109789 bytes, equal to render: true, more than one write: true
+a writer that fails: the writer failed: disk full (after 21 bytes)
+a set: <p>Tea &amp; &lt;cake&gt;</p><i>12</i>
+an unknown name: nope: no template with this name
+an error of the data: 1:19: a list cannot be printed (use {% for %})

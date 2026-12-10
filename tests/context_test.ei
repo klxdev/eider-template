@@ -1,5 +1,7 @@
 // The parser's decisions: where a value may go, where it may not, and the line and column of
 // each refusal. Every line is one template; `ok` means it parsed.
+// (The places accepted since 0.10.1, inside <script> and <style>, in event-handler and `style`
+// attributes, in unquoted attribute values and in comments, are in places_test.ei.)
 
 import template
 
@@ -63,25 +65,14 @@ fn main() uses io {
     t("svg link", r#"<svg><a xlink:href="{{ a }}"><text>{{ b }}</text></a></svg>"#)
 
     print("-- refused: script and style")
-    t("script", r#"<script>var a = "{{ a }}";</script>"#)
-    t("script, second line", "<p>x</p>\n<script>\n  let a = {{{{ a }}}}\n</script>")
-    t("script type json", r#"<script type="application/json">{{ a }}</script>"#)
     t("control tag in a script", r#"<script>{% if a %}x(){% end %}</script>"#)
-    t("style", r#"<style>p { color: {{ a }} }</style>"#)
     t("script in svg", r#"<svg><script>{{ a }}</script></svg>"#)
-    t("script closed in a string only", r#"<script>var s = "<\/script>"; {{ a }}</script>"#)
     t("comment opener in a script", r#"<script><!-- x</script>"#)
-    t("upper case script", r#"<SCRIPT>{{ a }}</SCRIPT>"#)
     t("xmp", r#"<xmp>{{ a }}</xmp>"#)
     t("iframe content", r#"<iframe>{{ a }}</iframe>"#)
     t("plaintext", r#"<plaintext>{{ a }}"#)
 
     print("-- refused: attributes")
-    t("unquoted value", r#"<p title={{ a }}>x</p>"#)
-    t("unquoted value, after text", r#"<p title=a{{ a }}>x</p>"#)
-    t("event handler", r#"<p onclick="{{ a }}">x</p>"#)
-    t("event handler, upper case", r#"<p ONMOUSEOVER="go('{{ a }}')">x</p>"#)
-    t("style attribute", r#"<p style="color: {{ a }}">x</p>"#)
     t("srcset", r#"<img srcset="{{ a }} 2x">"#)
     t("srcdoc", r#"<iframe srcdoc="{{ a }}"></iframe>"#)
     t("attribute name", r#"<p {{ a }}="x">x</p>"#)
@@ -122,8 +113,6 @@ fn main() uses io {
     t("condition changes the URL's start", r#"<a href="{% if a %}/x{% end %}{{ b }}">x</a>"#)
 
     print("-- refused: comments and declarations")
-    t("comment", r#"<!-- {{ a }} -->"#)
-    t("conditional comment", r#"<!--[if IE]>{{ a }}<![endif]-->"#)
     t("doctype", r#"<!DOCTYPE {{ a }}>"#)
     t("processing instruction", r#"<?xml {{ a }} ?>"#)
     t("control tag in a comment", r#"<!-- {% if a %}x{% end %} -->"#)

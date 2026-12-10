@@ -1,0 +1,1615 @@
+script-dq 1: safe <script>var a = "\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-dq 2: safe <script>var a = "\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e";</script>
+script-dq 3: safe <script>var a = "\u0022\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+script-dq 4: safe <script>var a = "\u0027\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+script-dq 5: safe <script>var a = "\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+script-dq 6: safe <script>var a = "\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+script-dq 7: safe <script>var a = "\u005c";</script>
+script-dq 8: safe <script>var a = "\u005c\u005c";</script>
+script-dq 9: safe <script>var a = "\u0022\u003balert\u00281\u0029\u002f\u002f";</script>
+script-dq 10: safe <script>var a = "\u005cx22\u003balert\u00281\u0029\u002f\u002f";</script>
+script-dq 11: safe <script>var a = "\u003c\u0021--\u003cscript\u003e";</script>
+script-dq 12: safe <script>var a = "--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-dq 13: safe <script>var a = "--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e";</script>
+script-dq 14: safe <script>var a = "\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-dq 15: safe <script>var a = "\u0060\u003balert\u00281\u0029\u003b\u0060";</script>
+script-dq 16: safe <script>var a = "\u0024\u007balert\u00281\u0029\u007d";</script>
+script-dq 17: safe <script>var a = "\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d";</script>
+script-dq 18: safe <script>var a = "\u002a\u002falert\u00281\u0029\u002f\u002a";</script>
+script-dq 19: safe <script>var a = "\u002f\u0022-alert\u00281\u0029-\u0022\u002f";</script>
+script-dq 20: safe <script>var a = "\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f";</script>
+script-dq 21: safe <script>var a = "\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f";</script>
+script-dq 22: safe <script>var a = "\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+script-dq 23: safe <script>var a = "\u0027\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+script-dq 24: safe <script>var a = "\u0022\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+script-dq 25: safe <script>var a = "__proto__";</script>
+script-dq 26: safe <script>var a = "\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-dq 27: safe <script>var a = "red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029";</script>
+script-dq 28: safe <script>var a = "red\u007dbody\u007bdisplay\u003anone";</script>
+script-dq 29: safe <script>var a = "expression\u0028alert\u00281\u0029\u0029";</script>
+script-dq 30: safe <script>var a = "url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029";</script>
+script-dq 31: safe <script>var a = "url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029";</script>
+script-dq 32: safe <script>var a = "red \u0021important";</script>
+script-dq 33: safe <script>var a = "\u005c3c script\u005c3e ";</script>
+script-dq 34: safe <script>var a = "\u005c75 rl\u0028x\u0029";</script>
+script-dq 35: safe <script>var a = "\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-dq 36: safe <script>var a = "\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029";</script>
+script-dq 37: safe <script>var a = "-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029";</script>
+script-dq 38: safe <script>var a = "x\u003aexpression\u0028alert\u00281\u0029\u0029";</script>
+script-dq 39: safe <script>var a = "\u002f\u002a\u002a\u002fred";</script>
+script-dq 40: safe <script>var a = "a--b";</script>
+script-dq 41: safe <script>var a = "\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027";</script>
+script-dq 42: safe <script>var a = "x onmouseover\u003dalert\u00281\u0029";</script>
+script-dq 43: safe <script>var a = "x\u002fonmouseover\u003dalert\u00281\u0029";</script>
+script-dq 44: safe <script>var a = "x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-dq 45: safe <script>var a = "\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029";</script>
+script-dq 46: safe <script>var a = "\u0060x\u0060 onload\u003dalert\u00281\u0029";</script>
+script-dq 47: safe <script>var a = "x\u003dy";</script>
+script-dq 48: safe <script>var a = "javascript\u003aalert\u00281\u0029";</script>
+script-dq 49: safe <script>var a = " javascript\u003aalert\u00281\u0029";</script>
+script-dq 50: safe <script>var a = "data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-dq 51: safe <script>var a = "https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e";</script>
+script-dq 52: safe <script>var a = "red";</script>
+script-dq 53: safe <script>var a = "\u0023ff8800";</script>
+script-dq 54: safe <script>var a = "12.5\u0025";</script>
+script-dq 55: safe <script>var a = "Fira Sans, sans-serif";</script>
+script-dq 56: safe <script>var a = "plain text 123";</script>
+script-dq 57: safe <script>var a = "ünïcödé 日本語";</script>
+script-dq 58: safe <script>var a = "line one\u000aalert\u00281\u0029";</script>
+script-dq 59: safe <script>var a = "line one\u000dalert\u00281\u0029";</script>
+script-dq 60: safe <script>var a = "a\u2028alert\u00281\u0029";</script>
+script-dq 61: safe <script>var a = "a\u2029alert\u00281\u0029";</script>
+script-dq 62: safe <script>var a = "x\u0009onload\u003dalert\u00281\u0029";</script>
+script-dq 63: safe <script>var a = "x\u000conload\u003dalert\u00281\u0029";</script>
+script-dq 64: safe <script>var a = "x\u000aonload\u003dalert\u00281\u0029";</script>
+script-dq 65: safe <script>var a = "\u0022\u000a\u007d\u003c\u002fstyle\u003e";</script>
+script-dq 66: safe <script>var a = "java\u0009script\u003aalert\u00281\u0029";</script>
+script-dq 67: safe <script>var a = "\u0001javascript\u003aalert\u00281\u0029";</script>
+script-dq 68: safe <script>var a = "a\u007fb\u001bc";</script>
+script-dq 69: safe <script>var a = " ";</script>
+script-dq 70: safe <script>var a = "";</script>
+script-sq 1: safe <script>var a = '\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e';</script>
+script-sq 2: safe <script>var a = '\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e';</script>
+script-sq 3: safe <script>var a = '\u0022\u003balert\u00281\u0029\u003b\u002f\u002f';</script>
+script-sq 4: safe <script>var a = '\u0027\u003balert\u00281\u0029\u003b\u002f\u002f';</script>
+script-sq 5: safe <script>var a = '\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f';</script>
+script-sq 6: safe <script>var a = '\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f';</script>
+script-sq 7: safe <script>var a = '\u005c';</script>
+script-sq 8: safe <script>var a = '\u005c\u005c';</script>
+script-sq 9: safe <script>var a = '\u0022\u003balert\u00281\u0029\u002f\u002f';</script>
+script-sq 10: safe <script>var a = '\u005cx22\u003balert\u00281\u0029\u002f\u002f';</script>
+script-sq 11: safe <script>var a = '\u003c\u0021--\u003cscript\u003e';</script>
+script-sq 12: safe <script>var a = '--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e';</script>
+script-sq 13: safe <script>var a = '--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e';</script>
+script-sq 14: safe <script>var a = '\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e';</script>
+script-sq 15: safe <script>var a = '\u0060\u003balert\u00281\u0029\u003b\u0060';</script>
+script-sq 16: safe <script>var a = '\u0024\u007balert\u00281\u0029\u007d';</script>
+script-sq 17: safe <script>var a = '\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d';</script>
+script-sq 18: safe <script>var a = '\u002a\u002falert\u00281\u0029\u002f\u002a';</script>
+script-sq 19: safe <script>var a = '\u002f\u0022-alert\u00281\u0029-\u0022\u002f';</script>
+script-sq 20: safe <script>var a = '\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f';</script>
+script-sq 21: safe <script>var a = '\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f';</script>
+script-sq 22: safe <script>var a = '\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f';</script>
+script-sq 23: safe <script>var a = '\u0027\u0029\u003balert\u00281\u0029\u002f\u002f';</script>
+script-sq 24: safe <script>var a = '\u0022\u0029\u003balert\u00281\u0029\u002f\u002f';</script>
+script-sq 25: safe <script>var a = '__proto__';</script>
+script-sq 26: safe <script>var a = '\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e';</script>
+script-sq 27: safe <script>var a = 'red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029';</script>
+script-sq 28: safe <script>var a = 'red\u007dbody\u007bdisplay\u003anone';</script>
+script-sq 29: safe <script>var a = 'expression\u0028alert\u00281\u0029\u0029';</script>
+script-sq 30: safe <script>var a = 'url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029';</script>
+script-sq 31: safe <script>var a = 'url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029';</script>
+script-sq 32: safe <script>var a = 'red \u0021important';</script>
+script-sq 33: safe <script>var a = '\u005c3c script\u005c3e ';</script>
+script-sq 34: safe <script>var a = '\u005c75 rl\u0028x\u0029';</script>
+script-sq 35: safe <script>var a = '\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e';</script>
+script-sq 36: safe <script>var a = '\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029';</script>
+script-sq 37: safe <script>var a = '-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029';</script>
+script-sq 38: safe <script>var a = 'x\u003aexpression\u0028alert\u00281\u0029\u0029';</script>
+script-sq 39: safe <script>var a = '\u002f\u002a\u002a\u002fred';</script>
+script-sq 40: safe <script>var a = 'a--b';</script>
+script-sq 41: safe <script>var a = '\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027';</script>
+script-sq 42: safe <script>var a = 'x onmouseover\u003dalert\u00281\u0029';</script>
+script-sq 43: safe <script>var a = 'x\u002fonmouseover\u003dalert\u00281\u0029';</script>
+script-sq 44: safe <script>var a = 'x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e';</script>
+script-sq 45: safe <script>var a = '\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029';</script>
+script-sq 46: safe <script>var a = '\u0060x\u0060 onload\u003dalert\u00281\u0029';</script>
+script-sq 47: safe <script>var a = 'x\u003dy';</script>
+script-sq 48: safe <script>var a = 'javascript\u003aalert\u00281\u0029';</script>
+script-sq 49: safe <script>var a = ' javascript\u003aalert\u00281\u0029';</script>
+script-sq 50: safe <script>var a = 'data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e';</script>
+script-sq 51: safe <script>var a = 'https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e';</script>
+script-sq 52: safe <script>var a = 'red';</script>
+script-sq 53: safe <script>var a = '\u0023ff8800';</script>
+script-sq 54: safe <script>var a = '12.5\u0025';</script>
+script-sq 55: safe <script>var a = 'Fira Sans, sans-serif';</script>
+script-sq 56: safe <script>var a = 'plain text 123';</script>
+script-sq 57: safe <script>var a = 'ünïcödé 日本語';</script>
+script-sq 58: safe <script>var a = 'line one\u000aalert\u00281\u0029';</script>
+script-sq 59: safe <script>var a = 'line one\u000dalert\u00281\u0029';</script>
+script-sq 60: safe <script>var a = 'a\u2028alert\u00281\u0029';</script>
+script-sq 61: safe <script>var a = 'a\u2029alert\u00281\u0029';</script>
+script-sq 62: safe <script>var a = 'x\u0009onload\u003dalert\u00281\u0029';</script>
+script-sq 63: safe <script>var a = 'x\u000conload\u003dalert\u00281\u0029';</script>
+script-sq 64: safe <script>var a = 'x\u000aonload\u003dalert\u00281\u0029';</script>
+script-sq 65: safe <script>var a = '\u0022\u000a\u007d\u003c\u002fstyle\u003e';</script>
+script-sq 66: safe <script>var a = 'java\u0009script\u003aalert\u00281\u0029';</script>
+script-sq 67: safe <script>var a = '\u0001javascript\u003aalert\u00281\u0029';</script>
+script-sq 68: safe <script>var a = 'a\u007fb\u001bc';</script>
+script-sq 69: safe <script>var a = ' ';</script>
+script-sq 70: safe <script>var a = '';</script>
+script-value 1: safe <script>var a = "\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-value 2: safe <script>var a = "\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e";</script>
+script-value 3: safe <script>var a = "\u0022\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+script-value 4: safe <script>var a = "\u0027\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+script-value 5: safe <script>var a = "\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+script-value 6: safe <script>var a = "\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+script-value 7: safe <script>var a = "\u005c";</script>
+script-value 8: safe <script>var a = "\u005c\u005c";</script>
+script-value 9: safe <script>var a = "\u0022\u003balert\u00281\u0029\u002f\u002f";</script>
+script-value 10: safe <script>var a = "\u005cx22\u003balert\u00281\u0029\u002f\u002f";</script>
+script-value 11: safe <script>var a = "\u003c\u0021--\u003cscript\u003e";</script>
+script-value 12: safe <script>var a = "--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-value 13: safe <script>var a = "--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e";</script>
+script-value 14: safe <script>var a = "\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-value 15: safe <script>var a = "\u0060\u003balert\u00281\u0029\u003b\u0060";</script>
+script-value 16: safe <script>var a = "\u0024\u007balert\u00281\u0029\u007d";</script>
+script-value 17: safe <script>var a = "\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d";</script>
+script-value 18: safe <script>var a = "\u002a\u002falert\u00281\u0029\u002f\u002a";</script>
+script-value 19: safe <script>var a = "\u002f\u0022-alert\u00281\u0029-\u0022\u002f";</script>
+script-value 20: safe <script>var a = "\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f";</script>
+script-value 21: safe <script>var a = "\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f";</script>
+script-value 22: safe <script>var a = "\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+script-value 23: safe <script>var a = "\u0027\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+script-value 24: safe <script>var a = "\u0022\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+script-value 25: safe <script>var a = "__proto__";</script>
+script-value 26: safe <script>var a = "\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-value 27: safe <script>var a = "red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029";</script>
+script-value 28: safe <script>var a = "red\u007dbody\u007bdisplay\u003anone";</script>
+script-value 29: safe <script>var a = "expression\u0028alert\u00281\u0029\u0029";</script>
+script-value 30: safe <script>var a = "url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029";</script>
+script-value 31: safe <script>var a = "url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029";</script>
+script-value 32: safe <script>var a = "red \u0021important";</script>
+script-value 33: safe <script>var a = "\u005c3c script\u005c3e ";</script>
+script-value 34: safe <script>var a = "\u005c75 rl\u0028x\u0029";</script>
+script-value 35: safe <script>var a = "\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-value 36: safe <script>var a = "\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029";</script>
+script-value 37: safe <script>var a = "-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029";</script>
+script-value 38: safe <script>var a = "x\u003aexpression\u0028alert\u00281\u0029\u0029";</script>
+script-value 39: safe <script>var a = "\u002f\u002a\u002a\u002fred";</script>
+script-value 40: safe <script>var a = "a--b";</script>
+script-value 41: safe <script>var a = "\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027";</script>
+script-value 42: safe <script>var a = "x onmouseover\u003dalert\u00281\u0029";</script>
+script-value 43: safe <script>var a = "x\u002fonmouseover\u003dalert\u00281\u0029";</script>
+script-value 44: safe <script>var a = "x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-value 45: safe <script>var a = "\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029";</script>
+script-value 46: safe <script>var a = "\u0060x\u0060 onload\u003dalert\u00281\u0029";</script>
+script-value 47: safe <script>var a = "x\u003dy";</script>
+script-value 48: safe <script>var a = "javascript\u003aalert\u00281\u0029";</script>
+script-value 49: safe <script>var a = " javascript\u003aalert\u00281\u0029";</script>
+script-value 50: safe <script>var a = "data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+script-value 51: safe <script>var a = "https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e";</script>
+script-value 52: safe <script>var a = "red";</script>
+script-value 53: safe <script>var a = "\u0023ff8800";</script>
+script-value 54: safe <script>var a = "12.5\u0025";</script>
+script-value 55: safe <script>var a = "Fira Sans, sans-serif";</script>
+script-value 56: safe <script>var a = "plain text 123";</script>
+script-value 57: safe <script>var a = "ünïcödé 日本語";</script>
+script-value 58: safe <script>var a = "line one\u000aalert\u00281\u0029";</script>
+script-value 59: safe <script>var a = "line one\u000dalert\u00281\u0029";</script>
+script-value 60: safe <script>var a = "a\u2028alert\u00281\u0029";</script>
+script-value 61: safe <script>var a = "a\u2029alert\u00281\u0029";</script>
+script-value 62: safe <script>var a = "x\u0009onload\u003dalert\u00281\u0029";</script>
+script-value 63: safe <script>var a = "x\u000conload\u003dalert\u00281\u0029";</script>
+script-value 64: safe <script>var a = "x\u000aonload\u003dalert\u00281\u0029";</script>
+script-value 65: safe <script>var a = "\u0022\u000a\u007d\u003c\u002fstyle\u003e";</script>
+script-value 66: safe <script>var a = "java\u0009script\u003aalert\u00281\u0029";</script>
+script-value 67: safe <script>var a = "\u0001javascript\u003aalert\u00281\u0029";</script>
+script-value 68: safe <script>var a = "a\u007fb\u001bc";</script>
+script-value 69: safe <script>var a = " ";</script>
+script-value 70: safe <script>var a = "";</script>
+script-call 1: safe <script>go(1, "\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e");</script>
+script-call 2: safe <script>go(1, "\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e");</script>
+script-call 3: safe <script>go(1, "\u0022\u003balert\u00281\u0029\u003b\u002f\u002f");</script>
+script-call 4: safe <script>go(1, "\u0027\u003balert\u00281\u0029\u003b\u002f\u002f");</script>
+script-call 5: safe <script>go(1, "\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f");</script>
+script-call 6: safe <script>go(1, "\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f");</script>
+script-call 7: safe <script>go(1, "\u005c");</script>
+script-call 8: safe <script>go(1, "\u005c\u005c");</script>
+script-call 9: safe <script>go(1, "\u0022\u003balert\u00281\u0029\u002f\u002f");</script>
+script-call 10: safe <script>go(1, "\u005cx22\u003balert\u00281\u0029\u002f\u002f");</script>
+script-call 11: safe <script>go(1, "\u003c\u0021--\u003cscript\u003e");</script>
+script-call 12: safe <script>go(1, "--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e");</script>
+script-call 13: safe <script>go(1, "--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e");</script>
+script-call 14: safe <script>go(1, "\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e");</script>
+script-call 15: safe <script>go(1, "\u0060\u003balert\u00281\u0029\u003b\u0060");</script>
+script-call 16: safe <script>go(1, "\u0024\u007balert\u00281\u0029\u007d");</script>
+script-call 17: safe <script>go(1, "\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d");</script>
+script-call 18: safe <script>go(1, "\u002a\u002falert\u00281\u0029\u002f\u002a");</script>
+script-call 19: safe <script>go(1, "\u002f\u0022-alert\u00281\u0029-\u0022\u002f");</script>
+script-call 20: safe <script>go(1, "\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f");</script>
+script-call 21: safe <script>go(1, "\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f");</script>
+script-call 22: safe <script>go(1, "\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f");</script>
+script-call 23: safe <script>go(1, "\u0027\u0029\u003balert\u00281\u0029\u002f\u002f");</script>
+script-call 24: safe <script>go(1, "\u0022\u0029\u003balert\u00281\u0029\u002f\u002f");</script>
+script-call 25: safe <script>go(1, "__proto__");</script>
+script-call 26: safe <script>go(1, "\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e");</script>
+script-call 27: safe <script>go(1, "red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029");</script>
+script-call 28: safe <script>go(1, "red\u007dbody\u007bdisplay\u003anone");</script>
+script-call 29: safe <script>go(1, "expression\u0028alert\u00281\u0029\u0029");</script>
+script-call 30: safe <script>go(1, "url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029");</script>
+script-call 31: safe <script>go(1, "url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029");</script>
+script-call 32: safe <script>go(1, "red \u0021important");</script>
+script-call 33: safe <script>go(1, "\u005c3c script\u005c3e ");</script>
+script-call 34: safe <script>go(1, "\u005c75 rl\u0028x\u0029");</script>
+script-call 35: safe <script>go(1, "\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e");</script>
+script-call 36: safe <script>go(1, "\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029");</script>
+script-call 37: safe <script>go(1, "-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029");</script>
+script-call 38: safe <script>go(1, "x\u003aexpression\u0028alert\u00281\u0029\u0029");</script>
+script-call 39: safe <script>go(1, "\u002f\u002a\u002a\u002fred");</script>
+script-call 40: safe <script>go(1, "a--b");</script>
+script-call 41: safe <script>go(1, "\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027");</script>
+script-call 42: safe <script>go(1, "x onmouseover\u003dalert\u00281\u0029");</script>
+script-call 43: safe <script>go(1, "x\u002fonmouseover\u003dalert\u00281\u0029");</script>
+script-call 44: safe <script>go(1, "x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e");</script>
+script-call 45: safe <script>go(1, "\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029");</script>
+script-call 46: safe <script>go(1, "\u0060x\u0060 onload\u003dalert\u00281\u0029");</script>
+script-call 47: safe <script>go(1, "x\u003dy");</script>
+script-call 48: safe <script>go(1, "javascript\u003aalert\u00281\u0029");</script>
+script-call 49: safe <script>go(1, " javascript\u003aalert\u00281\u0029");</script>
+script-call 50: safe <script>go(1, "data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e");</script>
+script-call 51: safe <script>go(1, "https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e");</script>
+script-call 52: safe <script>go(1, "red");</script>
+script-call 53: safe <script>go(1, "\u0023ff8800");</script>
+script-call 54: safe <script>go(1, "12.5\u0025");</script>
+script-call 55: safe <script>go(1, "Fira Sans, sans-serif");</script>
+script-call 56: safe <script>go(1, "plain text 123");</script>
+script-call 57: safe <script>go(1, "ünïcödé 日本語");</script>
+script-call 58: safe <script>go(1, "line one\u000aalert\u00281\u0029");</script>
+script-call 59: safe <script>go(1, "line one\u000dalert\u00281\u0029");</script>
+script-call 60: safe <script>go(1, "a\u2028alert\u00281\u0029");</script>
+script-call 61: safe <script>go(1, "a\u2029alert\u00281\u0029");</script>
+script-call 62: safe <script>go(1, "x\u0009onload\u003dalert\u00281\u0029");</script>
+script-call 63: safe <script>go(1, "x\u000conload\u003dalert\u00281\u0029");</script>
+script-call 64: safe <script>go(1, "x\u000aonload\u003dalert\u00281\u0029");</script>
+script-call 65: safe <script>go(1, "\u0022\u000a\u007d\u003c\u002fstyle\u003e");</script>
+script-call 66: safe <script>go(1, "java\u0009script\u003aalert\u00281\u0029");</script>
+script-call 67: safe <script>go(1, "\u0001javascript\u003aalert\u00281\u0029");</script>
+script-call 68: safe <script>go(1, "a\u007fb\u001bc");</script>
+script-call 69: safe <script>go(1, " ");</script>
+script-call 70: safe <script>go(1, "");</script>
+module-dq 1: safe <script type="module">const a = "\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+module-dq 2: safe <script type="module">const a = "\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e";</script>
+module-dq 3: safe <script type="module">const a = "\u0022\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+module-dq 4: safe <script type="module">const a = "\u0027\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+module-dq 5: safe <script type="module">const a = "\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+module-dq 6: safe <script type="module">const a = "\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f";</script>
+module-dq 7: safe <script type="module">const a = "\u005c";</script>
+module-dq 8: safe <script type="module">const a = "\u005c\u005c";</script>
+module-dq 9: safe <script type="module">const a = "\u0022\u003balert\u00281\u0029\u002f\u002f";</script>
+module-dq 10: safe <script type="module">const a = "\u005cx22\u003balert\u00281\u0029\u002f\u002f";</script>
+module-dq 11: safe <script type="module">const a = "\u003c\u0021--\u003cscript\u003e";</script>
+module-dq 12: safe <script type="module">const a = "--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+module-dq 13: safe <script type="module">const a = "--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e";</script>
+module-dq 14: safe <script type="module">const a = "\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+module-dq 15: safe <script type="module">const a = "\u0060\u003balert\u00281\u0029\u003b\u0060";</script>
+module-dq 16: safe <script type="module">const a = "\u0024\u007balert\u00281\u0029\u007d";</script>
+module-dq 17: safe <script type="module">const a = "\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d";</script>
+module-dq 18: safe <script type="module">const a = "\u002a\u002falert\u00281\u0029\u002f\u002a";</script>
+module-dq 19: safe <script type="module">const a = "\u002f\u0022-alert\u00281\u0029-\u0022\u002f";</script>
+module-dq 20: safe <script type="module">const a = "\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f";</script>
+module-dq 21: safe <script type="module">const a = "\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f";</script>
+module-dq 22: safe <script type="module">const a = "\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+module-dq 23: safe <script type="module">const a = "\u0027\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+module-dq 24: safe <script type="module">const a = "\u0022\u0029\u003balert\u00281\u0029\u002f\u002f";</script>
+module-dq 25: safe <script type="module">const a = "__proto__";</script>
+module-dq 26: safe <script type="module">const a = "\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+module-dq 27: safe <script type="module">const a = "red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029";</script>
+module-dq 28: safe <script type="module">const a = "red\u007dbody\u007bdisplay\u003anone";</script>
+module-dq 29: safe <script type="module">const a = "expression\u0028alert\u00281\u0029\u0029";</script>
+module-dq 30: safe <script type="module">const a = "url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029";</script>
+module-dq 31: safe <script type="module">const a = "url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029";</script>
+module-dq 32: safe <script type="module">const a = "red \u0021important";</script>
+module-dq 33: safe <script type="module">const a = "\u005c3c script\u005c3e ";</script>
+module-dq 34: safe <script type="module">const a = "\u005c75 rl\u0028x\u0029";</script>
+module-dq 35: safe <script type="module">const a = "\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+module-dq 36: safe <script type="module">const a = "\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029";</script>
+module-dq 37: safe <script type="module">const a = "-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029";</script>
+module-dq 38: safe <script type="module">const a = "x\u003aexpression\u0028alert\u00281\u0029\u0029";</script>
+module-dq 39: safe <script type="module">const a = "\u002f\u002a\u002a\u002fred";</script>
+module-dq 40: safe <script type="module">const a = "a--b";</script>
+module-dq 41: safe <script type="module">const a = "\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027";</script>
+module-dq 42: safe <script type="module">const a = "x onmouseover\u003dalert\u00281\u0029";</script>
+module-dq 43: safe <script type="module">const a = "x\u002fonmouseover\u003dalert\u00281\u0029";</script>
+module-dq 44: safe <script type="module">const a = "x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+module-dq 45: safe <script type="module">const a = "\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029";</script>
+module-dq 46: safe <script type="module">const a = "\u0060x\u0060 onload\u003dalert\u00281\u0029";</script>
+module-dq 47: safe <script type="module">const a = "x\u003dy";</script>
+module-dq 48: safe <script type="module">const a = "javascript\u003aalert\u00281\u0029";</script>
+module-dq 49: safe <script type="module">const a = " javascript\u003aalert\u00281\u0029";</script>
+module-dq 50: safe <script type="module">const a = "data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e";</script>
+module-dq 51: safe <script type="module">const a = "https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e";</script>
+module-dq 52: safe <script type="module">const a = "red";</script>
+module-dq 53: safe <script type="module">const a = "\u0023ff8800";</script>
+module-dq 54: safe <script type="module">const a = "12.5\u0025";</script>
+module-dq 55: safe <script type="module">const a = "Fira Sans, sans-serif";</script>
+module-dq 56: safe <script type="module">const a = "plain text 123";</script>
+module-dq 57: safe <script type="module">const a = "ünïcödé 日本語";</script>
+module-dq 58: safe <script type="module">const a = "line one\u000aalert\u00281\u0029";</script>
+module-dq 59: safe <script type="module">const a = "line one\u000dalert\u00281\u0029";</script>
+module-dq 60: safe <script type="module">const a = "a\u2028alert\u00281\u0029";</script>
+module-dq 61: safe <script type="module">const a = "a\u2029alert\u00281\u0029";</script>
+module-dq 62: safe <script type="module">const a = "x\u0009onload\u003dalert\u00281\u0029";</script>
+module-dq 63: safe <script type="module">const a = "x\u000conload\u003dalert\u00281\u0029";</script>
+module-dq 64: safe <script type="module">const a = "x\u000aonload\u003dalert\u00281\u0029";</script>
+module-dq 65: safe <script type="module">const a = "\u0022\u000a\u007d\u003c\u002fstyle\u003e";</script>
+module-dq 66: safe <script type="module">const a = "java\u0009script\u003aalert\u00281\u0029";</script>
+module-dq 67: safe <script type="module">const a = "\u0001javascript\u003aalert\u00281\u0029";</script>
+module-dq 68: safe <script type="module">const a = "a\u007fb\u001bc";</script>
+module-dq 69: safe <script type="module">const a = " ";</script>
+module-dq 70: safe <script type="module">const a = "";</script>
+json-string 1: safe <script type="application/json">{"a": "\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-string 2: safe <script type="application/json">{"a": "\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e"}</script>
+json-string 3: safe <script type="application/json">{"a": "\u0022\u003balert\u00281\u0029\u003b\u002f\u002f"}</script>
+json-string 4: safe <script type="application/json">{"a": "\u0027\u003balert\u00281\u0029\u003b\u002f\u002f"}</script>
+json-string 5: safe <script type="application/json">{"a": "\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f"}</script>
+json-string 6: safe <script type="application/json">{"a": "\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f"}</script>
+json-string 7: safe <script type="application/json">{"a": "\u005c"}</script>
+json-string 8: safe <script type="application/json">{"a": "\u005c\u005c"}</script>
+json-string 9: safe <script type="application/json">{"a": "\u0022\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-string 10: safe <script type="application/json">{"a": "\u005cx22\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-string 11: safe <script type="application/json">{"a": "\u003c\u0021--\u003cscript\u003e"}</script>
+json-string 12: safe <script type="application/json">{"a": "--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-string 13: safe <script type="application/json">{"a": "--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e"}</script>
+json-string 14: safe <script type="application/json">{"a": "\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-string 15: safe <script type="application/json">{"a": "\u0060\u003balert\u00281\u0029\u003b\u0060"}</script>
+json-string 16: safe <script type="application/json">{"a": "\u0024\u007balert\u00281\u0029\u007d"}</script>
+json-string 17: safe <script type="application/json">{"a": "\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d"}</script>
+json-string 18: safe <script type="application/json">{"a": "\u002a\u002falert\u00281\u0029\u002f\u002a"}</script>
+json-string 19: safe <script type="application/json">{"a": "\u002f\u0022-alert\u00281\u0029-\u0022\u002f"}</script>
+json-string 20: safe <script type="application/json">{"a": "\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-string 21: safe <script type="application/json">{"a": "\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-string 22: safe <script type="application/json">{"a": "\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-string 23: safe <script type="application/json">{"a": "\u0027\u0029\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-string 24: safe <script type="application/json">{"a": "\u0022\u0029\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-string 25: safe <script type="application/json">{"a": "__proto__"}</script>
+json-string 26: safe <script type="application/json">{"a": "\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-string 27: safe <script type="application/json">{"a": "red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029"}</script>
+json-string 28: safe <script type="application/json">{"a": "red\u007dbody\u007bdisplay\u003anone"}</script>
+json-string 29: safe <script type="application/json">{"a": "expression\u0028alert\u00281\u0029\u0029"}</script>
+json-string 30: safe <script type="application/json">{"a": "url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029"}</script>
+json-string 31: safe <script type="application/json">{"a": "url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029"}</script>
+json-string 32: safe <script type="application/json">{"a": "red \u0021important"}</script>
+json-string 33: safe <script type="application/json">{"a": "\u005c3c script\u005c3e "}</script>
+json-string 34: safe <script type="application/json">{"a": "\u005c75 rl\u0028x\u0029"}</script>
+json-string 35: safe <script type="application/json">{"a": "\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-string 36: safe <script type="application/json">{"a": "\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029"}</script>
+json-string 37: safe <script type="application/json">{"a": "-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029"}</script>
+json-string 38: safe <script type="application/json">{"a": "x\u003aexpression\u0028alert\u00281\u0029\u0029"}</script>
+json-string 39: safe <script type="application/json">{"a": "\u002f\u002a\u002a\u002fred"}</script>
+json-string 40: safe <script type="application/json">{"a": "a--b"}</script>
+json-string 41: safe <script type="application/json">{"a": "\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027"}</script>
+json-string 42: safe <script type="application/json">{"a": "x onmouseover\u003dalert\u00281\u0029"}</script>
+json-string 43: safe <script type="application/json">{"a": "x\u002fonmouseover\u003dalert\u00281\u0029"}</script>
+json-string 44: safe <script type="application/json">{"a": "x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-string 45: safe <script type="application/json">{"a": "\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029"}</script>
+json-string 46: safe <script type="application/json">{"a": "\u0060x\u0060 onload\u003dalert\u00281\u0029"}</script>
+json-string 47: safe <script type="application/json">{"a": "x\u003dy"}</script>
+json-string 48: safe <script type="application/json">{"a": "javascript\u003aalert\u00281\u0029"}</script>
+json-string 49: safe <script type="application/json">{"a": " javascript\u003aalert\u00281\u0029"}</script>
+json-string 50: safe <script type="application/json">{"a": "data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-string 51: safe <script type="application/json">{"a": "https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e"}</script>
+json-string 52: safe <script type="application/json">{"a": "red"}</script>
+json-string 53: safe <script type="application/json">{"a": "\u0023ff8800"}</script>
+json-string 54: safe <script type="application/json">{"a": "12.5\u0025"}</script>
+json-string 55: safe <script type="application/json">{"a": "Fira Sans, sans-serif"}</script>
+json-string 56: safe <script type="application/json">{"a": "plain text 123"}</script>
+json-string 57: safe <script type="application/json">{"a": "ünïcödé 日本語"}</script>
+json-string 58: safe <script type="application/json">{"a": "line one\u000aalert\u00281\u0029"}</script>
+json-string 59: safe <script type="application/json">{"a": "line one\u000dalert\u00281\u0029"}</script>
+json-string 60: safe <script type="application/json">{"a": "a\u2028alert\u00281\u0029"}</script>
+json-string 61: safe <script type="application/json">{"a": "a\u2029alert\u00281\u0029"}</script>
+json-string 62: safe <script type="application/json">{"a": "x\u0009onload\u003dalert\u00281\u0029"}</script>
+json-string 63: safe <script type="application/json">{"a": "x\u000conload\u003dalert\u00281\u0029"}</script>
+json-string 64: safe <script type="application/json">{"a": "x\u000aonload\u003dalert\u00281\u0029"}</script>
+json-string 65: safe <script type="application/json">{"a": "\u0022\u000a\u007d\u003c\u002fstyle\u003e"}</script>
+json-string 66: safe <script type="application/json">{"a": "java\u0009script\u003aalert\u00281\u0029"}</script>
+json-string 67: safe <script type="application/json">{"a": "\u0001javascript\u003aalert\u00281\u0029"}</script>
+json-string 68: safe <script type="application/json">{"a": "a\u007fb\u001bc"}</script>
+json-string 69: safe <script type="application/json">{"a": " "}</script>
+json-string 70: safe <script type="application/json">{"a": ""}</script>
+json-value 1: safe <script type="application/json">{"a": "\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-value 2: safe <script type="application/json">{"a": "\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e"}</script>
+json-value 3: safe <script type="application/json">{"a": "\u0022\u003balert\u00281\u0029\u003b\u002f\u002f"}</script>
+json-value 4: safe <script type="application/json">{"a": "\u0027\u003balert\u00281\u0029\u003b\u002f\u002f"}</script>
+json-value 5: safe <script type="application/json">{"a": "\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f"}</script>
+json-value 6: safe <script type="application/json">{"a": "\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f"}</script>
+json-value 7: safe <script type="application/json">{"a": "\u005c"}</script>
+json-value 8: safe <script type="application/json">{"a": "\u005c\u005c"}</script>
+json-value 9: safe <script type="application/json">{"a": "\u0022\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-value 10: safe <script type="application/json">{"a": "\u005cx22\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-value 11: safe <script type="application/json">{"a": "\u003c\u0021--\u003cscript\u003e"}</script>
+json-value 12: safe <script type="application/json">{"a": "--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-value 13: safe <script type="application/json">{"a": "--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e"}</script>
+json-value 14: safe <script type="application/json">{"a": "\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-value 15: safe <script type="application/json">{"a": "\u0060\u003balert\u00281\u0029\u003b\u0060"}</script>
+json-value 16: safe <script type="application/json">{"a": "\u0024\u007balert\u00281\u0029\u007d"}</script>
+json-value 17: safe <script type="application/json">{"a": "\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d"}</script>
+json-value 18: safe <script type="application/json">{"a": "\u002a\u002falert\u00281\u0029\u002f\u002a"}</script>
+json-value 19: safe <script type="application/json">{"a": "\u002f\u0022-alert\u00281\u0029-\u0022\u002f"}</script>
+json-value 20: safe <script type="application/json">{"a": "\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-value 21: safe <script type="application/json">{"a": "\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-value 22: safe <script type="application/json">{"a": "\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-value 23: safe <script type="application/json">{"a": "\u0027\u0029\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-value 24: safe <script type="application/json">{"a": "\u0022\u0029\u003balert\u00281\u0029\u002f\u002f"}</script>
+json-value 25: safe <script type="application/json">{"a": "__proto__"}</script>
+json-value 26: safe <script type="application/json">{"a": "\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-value 27: safe <script type="application/json">{"a": "red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029"}</script>
+json-value 28: safe <script type="application/json">{"a": "red\u007dbody\u007bdisplay\u003anone"}</script>
+json-value 29: safe <script type="application/json">{"a": "expression\u0028alert\u00281\u0029\u0029"}</script>
+json-value 30: safe <script type="application/json">{"a": "url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029"}</script>
+json-value 31: safe <script type="application/json">{"a": "url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029"}</script>
+json-value 32: safe <script type="application/json">{"a": "red \u0021important"}</script>
+json-value 33: safe <script type="application/json">{"a": "\u005c3c script\u005c3e "}</script>
+json-value 34: safe <script type="application/json">{"a": "\u005c75 rl\u0028x\u0029"}</script>
+json-value 35: safe <script type="application/json">{"a": "\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-value 36: safe <script type="application/json">{"a": "\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029"}</script>
+json-value 37: safe <script type="application/json">{"a": "-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029"}</script>
+json-value 38: safe <script type="application/json">{"a": "x\u003aexpression\u0028alert\u00281\u0029\u0029"}</script>
+json-value 39: safe <script type="application/json">{"a": "\u002f\u002a\u002a\u002fred"}</script>
+json-value 40: safe <script type="application/json">{"a": "a--b"}</script>
+json-value 41: safe <script type="application/json">{"a": "\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027"}</script>
+json-value 42: safe <script type="application/json">{"a": "x onmouseover\u003dalert\u00281\u0029"}</script>
+json-value 43: safe <script type="application/json">{"a": "x\u002fonmouseover\u003dalert\u00281\u0029"}</script>
+json-value 44: safe <script type="application/json">{"a": "x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-value 45: safe <script type="application/json">{"a": "\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029"}</script>
+json-value 46: safe <script type="application/json">{"a": "\u0060x\u0060 onload\u003dalert\u00281\u0029"}</script>
+json-value 47: safe <script type="application/json">{"a": "x\u003dy"}</script>
+json-value 48: safe <script type="application/json">{"a": "javascript\u003aalert\u00281\u0029"}</script>
+json-value 49: safe <script type="application/json">{"a": " javascript\u003aalert\u00281\u0029"}</script>
+json-value 50: safe <script type="application/json">{"a": "data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e"}</script>
+json-value 51: safe <script type="application/json">{"a": "https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e"}</script>
+json-value 52: safe <script type="application/json">{"a": "red"}</script>
+json-value 53: safe <script type="application/json">{"a": "\u0023ff8800"}</script>
+json-value 54: safe <script type="application/json">{"a": "12.5\u0025"}</script>
+json-value 55: safe <script type="application/json">{"a": "Fira Sans, sans-serif"}</script>
+json-value 56: safe <script type="application/json">{"a": "plain text 123"}</script>
+json-value 57: safe <script type="application/json">{"a": "ünïcödé 日本語"}</script>
+json-value 58: safe <script type="application/json">{"a": "line one\u000aalert\u00281\u0029"}</script>
+json-value 59: safe <script type="application/json">{"a": "line one\u000dalert\u00281\u0029"}</script>
+json-value 60: safe <script type="application/json">{"a": "a\u2028alert\u00281\u0029"}</script>
+json-value 61: safe <script type="application/json">{"a": "a\u2029alert\u00281\u0029"}</script>
+json-value 62: safe <script type="application/json">{"a": "x\u0009onload\u003dalert\u00281\u0029"}</script>
+json-value 63: safe <script type="application/json">{"a": "x\u000conload\u003dalert\u00281\u0029"}</script>
+json-value 64: safe <script type="application/json">{"a": "x\u000aonload\u003dalert\u00281\u0029"}</script>
+json-value 65: safe <script type="application/json">{"a": "\u0022\u000a\u007d\u003c\u002fstyle\u003e"}</script>
+json-value 66: safe <script type="application/json">{"a": "java\u0009script\u003aalert\u00281\u0029"}</script>
+json-value 67: safe <script type="application/json">{"a": "\u0001javascript\u003aalert\u00281\u0029"}</script>
+json-value 68: safe <script type="application/json">{"a": "a\u007fb\u001bc"}</script>
+json-value 69: safe <script type="application/json">{"a": " "}</script>
+json-value 70: safe <script type="application/json">{"a": ""}</script>
+onclick-sq 1: safe <a onclick="go('\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e')">x</a>
+onclick-sq 2: safe <a onclick="go('\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e')">x</a>
+onclick-sq 3: safe <a onclick="go('\u0022\u003balert\u00281\u0029\u003b\u002f\u002f')">x</a>
+onclick-sq 4: safe <a onclick="go('\u0027\u003balert\u00281\u0029\u003b\u002f\u002f')">x</a>
+onclick-sq 5: safe <a onclick="go('\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f')">x</a>
+onclick-sq 6: safe <a onclick="go('\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f')">x</a>
+onclick-sq 7: safe <a onclick="go('\u005c')">x</a>
+onclick-sq 8: safe <a onclick="go('\u005c\u005c')">x</a>
+onclick-sq 9: safe <a onclick="go('\u0022\u003balert\u00281\u0029\u002f\u002f')">x</a>
+onclick-sq 10: safe <a onclick="go('\u005cx22\u003balert\u00281\u0029\u002f\u002f')">x</a>
+onclick-sq 11: safe <a onclick="go('\u003c\u0021--\u003cscript\u003e')">x</a>
+onclick-sq 12: safe <a onclick="go('--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e')">x</a>
+onclick-sq 13: safe <a onclick="go('--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e')">x</a>
+onclick-sq 14: safe <a onclick="go('\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e')">x</a>
+onclick-sq 15: safe <a onclick="go('\u0060\u003balert\u00281\u0029\u003b\u0060')">x</a>
+onclick-sq 16: safe <a onclick="go('\u0024\u007balert\u00281\u0029\u007d')">x</a>
+onclick-sq 17: safe <a onclick="go('\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d')">x</a>
+onclick-sq 18: safe <a onclick="go('\u002a\u002falert\u00281\u0029\u002f\u002a')">x</a>
+onclick-sq 19: safe <a onclick="go('\u002f\u0022-alert\u00281\u0029-\u0022\u002f')">x</a>
+onclick-sq 20: safe <a onclick="go('\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f')">x</a>
+onclick-sq 21: safe <a onclick="go('\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f')">x</a>
+onclick-sq 22: safe <a onclick="go('\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f')">x</a>
+onclick-sq 23: safe <a onclick="go('\u0027\u0029\u003balert\u00281\u0029\u002f\u002f')">x</a>
+onclick-sq 24: safe <a onclick="go('\u0022\u0029\u003balert\u00281\u0029\u002f\u002f')">x</a>
+onclick-sq 25: safe <a onclick="go('__proto__')">x</a>
+onclick-sq 26: safe <a onclick="go('\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e')">x</a>
+onclick-sq 27: safe <a onclick="go('red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029')">x</a>
+onclick-sq 28: safe <a onclick="go('red\u007dbody\u007bdisplay\u003anone')">x</a>
+onclick-sq 29: safe <a onclick="go('expression\u0028alert\u00281\u0029\u0029')">x</a>
+onclick-sq 30: safe <a onclick="go('url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029')">x</a>
+onclick-sq 31: safe <a onclick="go('url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029')">x</a>
+onclick-sq 32: safe <a onclick="go('red \u0021important')">x</a>
+onclick-sq 33: safe <a onclick="go('\u005c3c script\u005c3e ')">x</a>
+onclick-sq 34: safe <a onclick="go('\u005c75 rl\u0028x\u0029')">x</a>
+onclick-sq 35: safe <a onclick="go('\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e')">x</a>
+onclick-sq 36: safe <a onclick="go('\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029')">x</a>
+onclick-sq 37: safe <a onclick="go('-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029')">x</a>
+onclick-sq 38: safe <a onclick="go('x\u003aexpression\u0028alert\u00281\u0029\u0029')">x</a>
+onclick-sq 39: safe <a onclick="go('\u002f\u002a\u002a\u002fred')">x</a>
+onclick-sq 40: safe <a onclick="go('a--b')">x</a>
+onclick-sq 41: safe <a onclick="go('\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027')">x</a>
+onclick-sq 42: safe <a onclick="go('x onmouseover\u003dalert\u00281\u0029')">x</a>
+onclick-sq 43: safe <a onclick="go('x\u002fonmouseover\u003dalert\u00281\u0029')">x</a>
+onclick-sq 44: safe <a onclick="go('x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e')">x</a>
+onclick-sq 45: safe <a onclick="go('\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029')">x</a>
+onclick-sq 46: safe <a onclick="go('\u0060x\u0060 onload\u003dalert\u00281\u0029')">x</a>
+onclick-sq 47: safe <a onclick="go('x\u003dy')">x</a>
+onclick-sq 48: safe <a onclick="go('javascript\u003aalert\u00281\u0029')">x</a>
+onclick-sq 49: safe <a onclick="go(' javascript\u003aalert\u00281\u0029')">x</a>
+onclick-sq 50: safe <a onclick="go('data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e')">x</a>
+onclick-sq 51: safe <a onclick="go('https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e')">x</a>
+onclick-sq 52: safe <a onclick="go('red')">x</a>
+onclick-sq 53: safe <a onclick="go('\u0023ff8800')">x</a>
+onclick-sq 54: safe <a onclick="go('12.5\u0025')">x</a>
+onclick-sq 55: safe <a onclick="go('Fira Sans, sans-serif')">x</a>
+onclick-sq 56: safe <a onclick="go('plain text 123')">x</a>
+onclick-sq 57: safe <a onclick="go('ünïcödé 日本語')">x</a>
+onclick-sq 58: safe <a onclick="go('line one\u000aalert\u00281\u0029')">x</a>
+onclick-sq 59: safe <a onclick="go('line one\u000dalert\u00281\u0029')">x</a>
+onclick-sq 60: safe <a onclick="go('a\u2028alert\u00281\u0029')">x</a>
+onclick-sq 61: safe <a onclick="go('a\u2029alert\u00281\u0029')">x</a>
+onclick-sq 62: safe <a onclick="go('x\u0009onload\u003dalert\u00281\u0029')">x</a>
+onclick-sq 63: safe <a onclick="go('x\u000conload\u003dalert\u00281\u0029')">x</a>
+onclick-sq 64: safe <a onclick="go('x\u000aonload\u003dalert\u00281\u0029')">x</a>
+onclick-sq 65: safe <a onclick="go('\u0022\u000a\u007d\u003c\u002fstyle\u003e')">x</a>
+onclick-sq 66: safe <a onclick="go('java\u0009script\u003aalert\u00281\u0029')">x</a>
+onclick-sq 67: safe <a onclick="go('\u0001javascript\u003aalert\u00281\u0029')">x</a>
+onclick-sq 68: safe <a onclick="go('a\u007fb\u001bc')">x</a>
+onclick-sq 69: safe <a onclick="go(' ')">x</a>
+onclick-sq 70: safe <a onclick="go('')">x</a>
+onclick-dq 1: safe <a onclick='go("\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e")'>x</a>
+onclick-dq 2: safe <a onclick='go("\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e")'>x</a>
+onclick-dq 3: safe <a onclick='go("\u0022\u003balert\u00281\u0029\u003b\u002f\u002f")'>x</a>
+onclick-dq 4: safe <a onclick='go("\u0027\u003balert\u00281\u0029\u003b\u002f\u002f")'>x</a>
+onclick-dq 5: safe <a onclick='go("\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f")'>x</a>
+onclick-dq 6: safe <a onclick='go("\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f")'>x</a>
+onclick-dq 7: safe <a onclick='go("\u005c")'>x</a>
+onclick-dq 8: safe <a onclick='go("\u005c\u005c")'>x</a>
+onclick-dq 9: safe <a onclick='go("\u0022\u003balert\u00281\u0029\u002f\u002f")'>x</a>
+onclick-dq 10: safe <a onclick='go("\u005cx22\u003balert\u00281\u0029\u002f\u002f")'>x</a>
+onclick-dq 11: safe <a onclick='go("\u003c\u0021--\u003cscript\u003e")'>x</a>
+onclick-dq 12: safe <a onclick='go("--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e")'>x</a>
+onclick-dq 13: safe <a onclick='go("--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e")'>x</a>
+onclick-dq 14: safe <a onclick='go("\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e")'>x</a>
+onclick-dq 15: safe <a onclick='go("\u0060\u003balert\u00281\u0029\u003b\u0060")'>x</a>
+onclick-dq 16: safe <a onclick='go("\u0024\u007balert\u00281\u0029\u007d")'>x</a>
+onclick-dq 17: safe <a onclick='go("\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d")'>x</a>
+onclick-dq 18: safe <a onclick='go("\u002a\u002falert\u00281\u0029\u002f\u002a")'>x</a>
+onclick-dq 19: safe <a onclick='go("\u002f\u0022-alert\u00281\u0029-\u0022\u002f")'>x</a>
+onclick-dq 20: safe <a onclick='go("\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f")'>x</a>
+onclick-dq 21: safe <a onclick='go("\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f")'>x</a>
+onclick-dq 22: safe <a onclick='go("\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f")'>x</a>
+onclick-dq 23: safe <a onclick='go("\u0027\u0029\u003balert\u00281\u0029\u002f\u002f")'>x</a>
+onclick-dq 24: safe <a onclick='go("\u0022\u0029\u003balert\u00281\u0029\u002f\u002f")'>x</a>
+onclick-dq 25: safe <a onclick='go("__proto__")'>x</a>
+onclick-dq 26: safe <a onclick='go("\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e")'>x</a>
+onclick-dq 27: safe <a onclick='go("red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029")'>x</a>
+onclick-dq 28: safe <a onclick='go("red\u007dbody\u007bdisplay\u003anone")'>x</a>
+onclick-dq 29: safe <a onclick='go("expression\u0028alert\u00281\u0029\u0029")'>x</a>
+onclick-dq 30: safe <a onclick='go("url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029")'>x</a>
+onclick-dq 31: safe <a onclick='go("url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029")'>x</a>
+onclick-dq 32: safe <a onclick='go("red \u0021important")'>x</a>
+onclick-dq 33: safe <a onclick='go("\u005c3c script\u005c3e ")'>x</a>
+onclick-dq 34: safe <a onclick='go("\u005c75 rl\u0028x\u0029")'>x</a>
+onclick-dq 35: safe <a onclick='go("\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e")'>x</a>
+onclick-dq 36: safe <a onclick='go("\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029")'>x</a>
+onclick-dq 37: safe <a onclick='go("-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029")'>x</a>
+onclick-dq 38: safe <a onclick='go("x\u003aexpression\u0028alert\u00281\u0029\u0029")'>x</a>
+onclick-dq 39: safe <a onclick='go("\u002f\u002a\u002a\u002fred")'>x</a>
+onclick-dq 40: safe <a onclick='go("a--b")'>x</a>
+onclick-dq 41: safe <a onclick='go("\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027")'>x</a>
+onclick-dq 42: safe <a onclick='go("x onmouseover\u003dalert\u00281\u0029")'>x</a>
+onclick-dq 43: safe <a onclick='go("x\u002fonmouseover\u003dalert\u00281\u0029")'>x</a>
+onclick-dq 44: safe <a onclick='go("x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e")'>x</a>
+onclick-dq 45: safe <a onclick='go("\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029")'>x</a>
+onclick-dq 46: safe <a onclick='go("\u0060x\u0060 onload\u003dalert\u00281\u0029")'>x</a>
+onclick-dq 47: safe <a onclick='go("x\u003dy")'>x</a>
+onclick-dq 48: safe <a onclick='go("javascript\u003aalert\u00281\u0029")'>x</a>
+onclick-dq 49: safe <a onclick='go(" javascript\u003aalert\u00281\u0029")'>x</a>
+onclick-dq 50: safe <a onclick='go("data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e")'>x</a>
+onclick-dq 51: safe <a onclick='go("https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e")'>x</a>
+onclick-dq 52: safe <a onclick='go("red")'>x</a>
+onclick-dq 53: safe <a onclick='go("\u0023ff8800")'>x</a>
+onclick-dq 54: safe <a onclick='go("12.5\u0025")'>x</a>
+onclick-dq 55: safe <a onclick='go("Fira Sans, sans-serif")'>x</a>
+onclick-dq 56: safe <a onclick='go("plain text 123")'>x</a>
+onclick-dq 57: safe <a onclick='go("ünïcödé 日本語")'>x</a>
+onclick-dq 58: safe <a onclick='go("line one\u000aalert\u00281\u0029")'>x</a>
+onclick-dq 59: safe <a onclick='go("line one\u000dalert\u00281\u0029")'>x</a>
+onclick-dq 60: safe <a onclick='go("a\u2028alert\u00281\u0029")'>x</a>
+onclick-dq 61: safe <a onclick='go("a\u2029alert\u00281\u0029")'>x</a>
+onclick-dq 62: safe <a onclick='go("x\u0009onload\u003dalert\u00281\u0029")'>x</a>
+onclick-dq 63: safe <a onclick='go("x\u000conload\u003dalert\u00281\u0029")'>x</a>
+onclick-dq 64: safe <a onclick='go("x\u000aonload\u003dalert\u00281\u0029")'>x</a>
+onclick-dq 65: safe <a onclick='go("\u0022\u000a\u007d\u003c\u002fstyle\u003e")'>x</a>
+onclick-dq 66: safe <a onclick='go("java\u0009script\u003aalert\u00281\u0029")'>x</a>
+onclick-dq 67: safe <a onclick='go("\u0001javascript\u003aalert\u00281\u0029")'>x</a>
+onclick-dq 68: safe <a onclick='go("a\u007fb\u001bc")'>x</a>
+onclick-dq 69: safe <a onclick='go(" ")'>x</a>
+onclick-dq 70: safe <a onclick='go("")'>x</a>
+onclick-value 1: safe <a onclick="go(&#34;\u003c\u002fscript\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e&#34;)">x</a>
+onclick-value 2: safe <a onclick="go(&#34;\u003c\u002fSCRIPT \u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e&#34;)">x</a>
+onclick-value 3: safe <a onclick="go(&#34;\u0022\u003balert\u00281\u0029\u003b\u002f\u002f&#34;)">x</a>
+onclick-value 4: safe <a onclick="go(&#34;\u0027\u003balert\u00281\u0029\u003b\u002f\u002f&#34;)">x</a>
+onclick-value 5: safe <a onclick="go(&#34;\u005c\u0022\u003balert\u00281\u0029\u003b\u002f\u002f&#34;)">x</a>
+onclick-value 6: safe <a onclick="go(&#34;\u005c\u0027\u003balert\u00281\u0029\u003b\u002f\u002f&#34;)">x</a>
+onclick-value 7: safe <a onclick="go(&#34;\u005c&#34;)">x</a>
+onclick-value 8: safe <a onclick="go(&#34;\u005c\u005c&#34;)">x</a>
+onclick-value 9: safe <a onclick="go(&#34;\u0022\u003balert\u00281\u0029\u002f\u002f&#34;)">x</a>
+onclick-value 10: safe <a onclick="go(&#34;\u005cx22\u003balert\u00281\u0029\u002f\u002f&#34;)">x</a>
+onclick-value 11: safe <a onclick="go(&#34;\u003c\u0021--\u003cscript\u003e&#34;)">x</a>
+onclick-value 12: safe <a onclick="go(&#34;--\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e&#34;)">x</a>
+onclick-value 13: safe <a onclick="go(&#34;--\u0021\u003e\u003cimg src\u003dx onerror\u003dalert\u00281\u0029\u003e&#34;)">x</a>
+onclick-value 14: safe <a onclick="go(&#34;\u005d\u005d\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e&#34;)">x</a>
+onclick-value 15: safe <a onclick="go(&#34;\u0060\u003balert\u00281\u0029\u003b\u0060&#34;)">x</a>
+onclick-value 16: safe <a onclick="go(&#34;\u0024\u007balert\u00281\u0029\u007d&#34;)">x</a>
+onclick-value 17: safe <a onclick="go(&#34;\u007b\u007bconstructor.constructor\u0028\u0027alert\u00281\u0029\u0027\u0029\u0028\u0029\u007d\u007d&#34;)">x</a>
+onclick-value 18: safe <a onclick="go(&#34;\u002a\u002falert\u00281\u0029\u002f\u002a&#34;)">x</a>
+onclick-value 19: safe <a onclick="go(&#34;\u002f\u0022-alert\u00281\u0029-\u0022\u002f&#34;)">x</a>
+onclick-value 20: safe <a onclick="go(&#34;\u0026quot\u003b\u003balert\u00281\u0029\u002f\u002f&#34;)">x</a>
+onclick-value 21: safe <a onclick="go(&#34;\u0026\u002334\u003b\u003balert\u00281\u0029\u002f\u002f&#34;)">x</a>
+onclick-value 22: safe <a onclick="go(&#34;\u0026apos\u003b\u0029\u003balert\u00281\u0029\u002f\u002f&#34;)">x</a>
+onclick-value 23: safe <a onclick="go(&#34;\u0027\u0029\u003balert\u00281\u0029\u002f\u002f&#34;)">x</a>
+onclick-value 24: safe <a onclick="go(&#34;\u0022\u0029\u003balert\u00281\u0029\u002f\u002f&#34;)">x</a>
+onclick-value 25: safe <a onclick="go(&#34;__proto__&#34;)">x</a>
+onclick-value 26: safe <a onclick="go(&#34;\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e&#34;)">x</a>
+onclick-value 27: safe <a onclick="go(&#34;red\u003bbackground\u003aurl\u0028javascript\u003aalert\u00281\u0029\u0029&#34;)">x</a>
+onclick-value 28: safe <a onclick="go(&#34;red\u007dbody\u007bdisplay\u003anone&#34;)">x</a>
+onclick-value 29: safe <a onclick="go(&#34;expression\u0028alert\u00281\u0029\u0029&#34;)">x</a>
+onclick-value 30: safe <a onclick="go(&#34;url\u0028https\u003a\u002f\u002fevil.example\u002fx\u0029&#34;)">x</a>
+onclick-value 31: safe <a onclick="go(&#34;url\u0028\u0027\u002f\u002fevil.example\u002fx\u0027\u0029&#34;)">x</a>
+onclick-value 32: safe <a onclick="go(&#34;red \u0021important&#34;)">x</a>
+onclick-value 33: safe <a onclick="go(&#34;\u005c3c script\u005c3e &#34;)">x</a>
+onclick-value 34: safe <a onclick="go(&#34;\u005c75 rl\u0028x\u0029&#34;)">x</a>
+onclick-value 35: safe <a onclick="go(&#34;\u0022\u003b\u007d\u003c\u002fstyle\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e&#34;)">x</a>
+onclick-value 36: safe <a onclick="go(&#34;\u0027\u003bbackground\u003aurl\u0028\u002f\u002fevil.example\u0029&#34;)">x</a>
+onclick-value 37: safe <a onclick="go(&#34;-moz-binding\u003aurl\u0028\u002f\u002fevil.example\u002fx.xml\u0023a\u0029&#34;)">x</a>
+onclick-value 38: safe <a onclick="go(&#34;x\u003aexpression\u0028alert\u00281\u0029\u0029&#34;)">x</a>
+onclick-value 39: safe <a onclick="go(&#34;\u002f\u002a\u002a\u002fred&#34;)">x</a>
+onclick-value 40: safe <a onclick="go(&#34;a--b&#34;)">x</a>
+onclick-value 41: safe <a onclick="go(&#34;\u0040import \u0027\u002f\u002fevil.example\u002fa.css\u0027&#34;)">x</a>
+onclick-value 42: safe <a onclick="go(&#34;x onmouseover\u003dalert\u00281\u0029&#34;)">x</a>
+onclick-value 43: safe <a onclick="go(&#34;x\u002fonmouseover\u003dalert\u00281\u0029&#34;)">x</a>
+onclick-value 44: safe <a onclick="go(&#34;x\u003e\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e&#34;)">x</a>
+onclick-value 45: safe <a onclick="go(&#34;\u0022x\u0022 onload\u003d\u0022alert\u00281\u0029&#34;)">x</a>
+onclick-value 46: safe <a onclick="go(&#34;\u0060x\u0060 onload\u003dalert\u00281\u0029&#34;)">x</a>
+onclick-value 47: safe <a onclick="go(&#34;x\u003dy&#34;)">x</a>
+onclick-value 48: safe <a onclick="go(&#34;javascript\u003aalert\u00281\u0029&#34;)">x</a>
+onclick-value 49: safe <a onclick="go(&#34; javascript\u003aalert\u00281\u0029&#34;)">x</a>
+onclick-value 50: safe <a onclick="go(&#34;data\u003atext\u002fhtml,\u003cscript\u003ealert\u00281\u0029\u003c\u002fscript\u003e&#34;)">x</a>
+onclick-value 51: safe <a onclick="go(&#34;https\u003a\u002f\u002fexample.com\u002fa\u003fb\u003d1\u0026c\u003d2\u0023d e&#34;)">x</a>
+onclick-value 52: safe <a onclick="go(&#34;red&#34;)">x</a>
+onclick-value 53: safe <a onclick="go(&#34;\u0023ff8800&#34;)">x</a>
+onclick-value 54: safe <a onclick="go(&#34;12.5\u0025&#34;)">x</a>
+onclick-value 55: safe <a onclick="go(&#34;Fira Sans, sans-serif&#34;)">x</a>
+onclick-value 56: safe <a onclick="go(&#34;plain text 123&#34;)">x</a>
+onclick-value 57: safe <a onclick="go(&#34;ünïcödé 日本語&#34;)">x</a>
+onclick-value 58: safe <a onclick="go(&#34;line one\u000aalert\u00281\u0029&#34;)">x</a>
+onclick-value 59: safe <a onclick="go(&#34;line one\u000dalert\u00281\u0029&#34;)">x</a>
+onclick-value 60: safe <a onclick="go(&#34;a\u2028alert\u00281\u0029&#34;)">x</a>
+onclick-value 61: safe <a onclick="go(&#34;a\u2029alert\u00281\u0029&#34;)">x</a>
+onclick-value 62: safe <a onclick="go(&#34;x\u0009onload\u003dalert\u00281\u0029&#34;)">x</a>
+onclick-value 63: safe <a onclick="go(&#34;x\u000conload\u003dalert\u00281\u0029&#34;)">x</a>
+onclick-value 64: safe <a onclick="go(&#34;x\u000aonload\u003dalert\u00281\u0029&#34;)">x</a>
+onclick-value 65: safe <a onclick="go(&#34;\u0022\u000a\u007d\u003c\u002fstyle\u003e&#34;)">x</a>
+onclick-value 66: safe <a onclick="go(&#34;java\u0009script\u003aalert\u00281\u0029&#34;)">x</a>
+onclick-value 67: safe <a onclick="go(&#34;\u0001javascript\u003aalert\u00281\u0029&#34;)">x</a>
+onclick-value 68: safe <a onclick="go(&#34;a\u007fb\u001bc&#34;)">x</a>
+onclick-value 69: safe <a onclick="go(&#34; &#34;)">x</a>
+onclick-value 70: safe <a onclick="go(&#34;&#34;)">x</a>
+style-value 1: safe <style>p { color: unsafe-css }</style>
+style-value 2: safe <style>p { color: unsafe-css }</style>
+style-value 3: safe <style>p { color: unsafe-css }</style>
+style-value 4: safe <style>p { color: unsafe-css }</style>
+style-value 5: safe <style>p { color: unsafe-css }</style>
+style-value 6: safe <style>p { color: unsafe-css }</style>
+style-value 7: safe <style>p { color: unsafe-css }</style>
+style-value 8: safe <style>p { color: unsafe-css }</style>
+style-value 9: safe <style>p { color: unsafe-css }</style>
+style-value 10: safe <style>p { color: unsafe-css }</style>
+style-value 11: safe <style>p { color: unsafe-css }</style>
+style-value 12: safe <style>p { color: unsafe-css }</style>
+style-value 13: safe <style>p { color: unsafe-css }</style>
+style-value 14: safe <style>p { color: unsafe-css }</style>
+style-value 15: safe <style>p { color: unsafe-css }</style>
+style-value 16: safe <style>p { color: unsafe-css }</style>
+style-value 17: safe <style>p { color: unsafe-css }</style>
+style-value 18: safe <style>p { color: unsafe-css }</style>
+style-value 19: safe <style>p { color: unsafe-css }</style>
+style-value 20: safe <style>p { color: unsafe-css }</style>
+style-value 21: safe <style>p { color: unsafe-css }</style>
+style-value 22: safe <style>p { color: unsafe-css }</style>
+style-value 23: safe <style>p { color: unsafe-css }</style>
+style-value 24: safe <style>p { color: unsafe-css }</style>
+style-value 25: safe <style>p { color: __proto__ }</style>
+style-value 26: safe <style>p { color: unsafe-css }</style>
+style-value 27: safe <style>p { color: unsafe-css }</style>
+style-value 28: safe <style>p { color: unsafe-css }</style>
+style-value 29: safe <style>p { color: unsafe-css }</style>
+style-value 30: safe <style>p { color: unsafe-css }</style>
+style-value 31: safe <style>p { color: unsafe-css }</style>
+style-value 32: safe <style>p { color: unsafe-css }</style>
+style-value 33: safe <style>p { color: unsafe-css }</style>
+style-value 34: safe <style>p { color: unsafe-css }</style>
+style-value 35: safe <style>p { color: unsafe-css }</style>
+style-value 36: safe <style>p { color: unsafe-css }</style>
+style-value 37: safe <style>p { color: unsafe-css }</style>
+style-value 38: safe <style>p { color: unsafe-css }</style>
+style-value 39: safe <style>p { color: unsafe-css }</style>
+style-value 40: safe <style>p { color: unsafe-css }</style>
+style-value 41: safe <style>p { color: unsafe-css }</style>
+style-value 42: safe <style>p { color: unsafe-css }</style>
+style-value 43: safe <style>p { color: unsafe-css }</style>
+style-value 44: safe <style>p { color: unsafe-css }</style>
+style-value 45: safe <style>p { color: unsafe-css }</style>
+style-value 46: safe <style>p { color: unsafe-css }</style>
+style-value 47: safe <style>p { color: unsafe-css }</style>
+style-value 48: safe <style>p { color: unsafe-css }</style>
+style-value 49: safe <style>p { color: unsafe-css }</style>
+style-value 50: safe <style>p { color: unsafe-css }</style>
+style-value 51: safe <style>p { color: unsafe-css }</style>
+style-value 52: safe <style>p { color: red }</style>
+style-value 53: safe <style>p { color: #ff8800 }</style>
+style-value 54: safe <style>p { color: 12.5% }</style>
+style-value 55: safe <style>p { color: Fira Sans, sans-serif }</style>
+style-value 56: safe <style>p { color: plain text 123 }</style>
+style-value 57: safe <style>p { color: ünïcödé 日本語 }</style>
+style-value 58: safe <style>p { color: unsafe-css }</style>
+style-value 59: safe <style>p { color: unsafe-css }</style>
+style-value 60: safe <style>p { color: unsafe-css }</style>
+style-value 61: safe <style>p { color: unsafe-css }</style>
+style-value 62: safe <style>p { color: unsafe-css }</style>
+style-value 63: safe <style>p { color: unsafe-css }</style>
+style-value 64: safe <style>p { color: unsafe-css }</style>
+style-value 65: safe <style>p { color: unsafe-css }</style>
+style-value 66: safe <style>p { color: unsafe-css }</style>
+style-value 67: safe <style>p { color: unsafe-css }</style>
+style-value 68: safe <style>p { color: unsafe-css }</style>
+style-value 69: safe <style>p { color:   }</style>
+style-value 70: safe <style>p { color:  }</style>
+style-part 1: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 2: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 3: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 4: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 5: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 6: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 7: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 8: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 9: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 10: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 11: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 12: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 13: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 14: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 15: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 16: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 17: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 18: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 19: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 20: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 21: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 22: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 23: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 24: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 25: safe <style>p { margin: 0 __proto__px 0 }</style>
+style-part 26: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 27: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 28: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 29: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 30: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 31: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 32: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 33: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 34: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 35: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 36: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 37: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 38: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 39: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 40: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 41: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 42: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 43: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 44: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 45: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 46: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 47: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 48: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 49: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 50: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 51: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 52: safe <style>p { margin: 0 redpx 0 }</style>
+style-part 53: safe <style>p { margin: 0 #ff8800px 0 }</style>
+style-part 54: safe <style>p { margin: 0 12.5%px 0 }</style>
+style-part 55: safe <style>p { margin: 0 Fira Sans, sans-serifpx 0 }</style>
+style-part 56: safe <style>p { margin: 0 plain text 123px 0 }</style>
+style-part 57: safe <style>p { margin: 0 ünïcödé 日本語px 0 }</style>
+style-part 58: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 59: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 60: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 61: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 62: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 63: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 64: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 65: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 66: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 67: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 68: safe <style>p { margin: 0 unsafe-csspx 0 }</style>
+style-part 69: safe <style>p { margin: 0  px 0 }</style>
+style-part 70: safe <style>p { margin: 0 px 0 }</style>
+style-calc 1: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 2: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 3: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 4: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 5: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 6: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 7: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 8: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 9: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 10: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 11: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 12: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 13: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 14: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 15: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 16: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 17: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 18: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 19: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 20: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 21: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 22: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 23: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 24: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 25: safe <style>p { width: calc(1px + __proto__) }</style>
+style-calc 26: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 27: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 28: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 29: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 30: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 31: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 32: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 33: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 34: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 35: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 36: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 37: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 38: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 39: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 40: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 41: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 42: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 43: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 44: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 45: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 46: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 47: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 48: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 49: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 50: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 51: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 52: safe <style>p { width: calc(1px + red) }</style>
+style-calc 53: safe <style>p { width: calc(1px + #ff8800) }</style>
+style-calc 54: safe <style>p { width: calc(1px + 12.5%) }</style>
+style-calc 55: safe <style>p { width: calc(1px + Fira Sans, sans-serif) }</style>
+style-calc 56: safe <style>p { width: calc(1px + plain text 123) }</style>
+style-calc 57: safe <style>p { width: calc(1px + ünïcödé 日本語) }</style>
+style-calc 58: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 59: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 60: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 61: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 62: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 63: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 64: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 65: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 66: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 67: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 68: safe <style>p { width: calc(1px + unsafe-css) }</style>
+style-calc 69: safe <style>p { width: calc(1px +  ) }</style>
+style-calc 70: safe <style>p { width: calc(1px + ) }</style>
+style-dq 1: safe <style>p::before { content: "\3c \2f script\3e \3c script\3e alert\28 1\29 \3c \2f script\3e " }</style>
+style-dq 2: safe <style>p::before { content: "\3c \2f SCRIPT \3e \3c img src\3d x onerror\3d alert\28 1\29 \3e " }</style>
+style-dq 3: safe <style>p::before { content: "\22 \3b alert\28 1\29 \3b \2f \2f " }</style>
+style-dq 4: safe <style>p::before { content: "\27 \3b alert\28 1\29 \3b \2f \2f " }</style>
+style-dq 5: safe <style>p::before { content: "\5c \22 \3b alert\28 1\29 \3b \2f \2f " }</style>
+style-dq 6: safe <style>p::before { content: "\5c \27 \3b alert\28 1\29 \3b \2f \2f " }</style>
+style-dq 7: safe <style>p::before { content: "\5c " }</style>
+style-dq 8: safe <style>p::before { content: "\5c \5c " }</style>
+style-dq 9: safe <style>p::before { content: "\22 \3b alert\28 1\29 \2f \2f " }</style>
+style-dq 10: safe <style>p::before { content: "\5c x22\3b alert\28 1\29 \2f \2f " }</style>
+style-dq 11: safe <style>p::before { content: "\3c \21 \2d \2d \3c script\3e " }</style>
+style-dq 12: safe <style>p::before { content: "\2d \2d \3e \3c script\3e alert\28 1\29 \3c \2f script\3e " }</style>
+style-dq 13: safe <style>p::before { content: "\2d \2d \21 \3e \3c img src\3d x onerror\3d alert\28 1\29 \3e " }</style>
+style-dq 14: safe <style>p::before { content: "\5d \5d \3e \3c script\3e alert\28 1\29 \3c \2f script\3e " }</style>
+style-dq 15: safe <style>p::before { content: "\60 \3b alert\28 1\29 \3b \60 " }</style>
+style-dq 16: safe <style>p::before { content: "\24 \7b alert\28 1\29 \7d " }</style>
+style-dq 17: safe <style>p::before { content: "\7b \7b constructor\2e constructor\28 \27 alert\28 1\29 \27 \29 \28 \29 \7d \7d " }</style>
+style-dq 18: safe <style>p::before { content: "\2a \2f alert\28 1\29 \2f \2a " }</style>
+style-dq 19: safe <style>p::before { content: "\2f \22 \2d alert\28 1\29 \2d \22 \2f " }</style>
+style-dq 20: safe <style>p::before { content: "\26 quot\3b \3b alert\28 1\29 \2f \2f " }</style>
+style-dq 21: safe <style>p::before { content: "\26 \23 34\3b \3b alert\28 1\29 \2f \2f " }</style>
+style-dq 22: safe <style>p::before { content: "\26 apos\3b \29 \3b alert\28 1\29 \2f \2f " }</style>
+style-dq 23: safe <style>p::before { content: "\27 \29 \3b alert\28 1\29 \2f \2f " }</style>
+style-dq 24: safe <style>p::before { content: "\22 \29 \3b alert\28 1\29 \2f \2f " }</style>
+style-dq 25: safe <style>p::before { content: "\5f \5f proto\5f \5f " }</style>
+style-dq 26: safe <style>p::before { content: "\3c \2f style\3e \3c script\3e alert\28 1\29 \3c \2f script\3e " }</style>
+style-dq 27: safe <style>p::before { content: "red\3b background\3a url\28 javascript\3a alert\28 1\29 \29 " }</style>
+style-dq 28: safe <style>p::before { content: "red\7d body\7b display\3a none" }</style>
+style-dq 29: safe <style>p::before { content: "expression\28 alert\28 1\29 \29 " }</style>
+style-dq 30: safe <style>p::before { content: "url\28 https\3a \2f \2f evil\2e example\2f x\29 " }</style>
+style-dq 31: safe <style>p::before { content: "url\28 \27 \2f \2f evil\2e example\2f x\27 \29 " }</style>
+style-dq 32: safe <style>p::before { content: "red \21 important" }</style>
+style-dq 33: safe <style>p::before { content: "\5c 3c script\5c 3e " }</style>
+style-dq 34: safe <style>p::before { content: "\5c 75 rl\28 x\29 " }</style>
+style-dq 35: safe <style>p::before { content: "\22 \3b \7d \3c \2f style\3e \3c script\3e alert\28 1\29 \3c \2f script\3e " }</style>
+style-dq 36: safe <style>p::before { content: "\27 \3b background\3a url\28 \2f \2f evil\2e example\29 " }</style>
+style-dq 37: safe <style>p::before { content: "\2d moz\2d binding\3a url\28 \2f \2f evil\2e example\2f x\2e xml\23 a\29 " }</style>
+style-dq 38: safe <style>p::before { content: "x\3a expression\28 alert\28 1\29 \29 " }</style>
+style-dq 39: safe <style>p::before { content: "\2f \2a \2a \2f red" }</style>
+style-dq 40: safe <style>p::before { content: "a\2d \2d b" }</style>
+style-dq 41: safe <style>p::before { content: "\40 import \27 \2f \2f evil\2e example\2f a\2e css\27 " }</style>
+style-dq 42: safe <style>p::before { content: "x onmouseover\3d alert\28 1\29 " }</style>
+style-dq 43: safe <style>p::before { content: "x\2f onmouseover\3d alert\28 1\29 " }</style>
+style-dq 44: safe <style>p::before { content: "x\3e \3c script\3e alert\28 1\29 \3c \2f script\3e " }</style>
+style-dq 45: safe <style>p::before { content: "\22 x\22  onload\3d \22 alert\28 1\29 " }</style>
+style-dq 46: safe <style>p::before { content: "\60 x\60  onload\3d alert\28 1\29 " }</style>
+style-dq 47: safe <style>p::before { content: "x\3d y" }</style>
+style-dq 48: safe <style>p::before { content: "javascript\3a alert\28 1\29 " }</style>
+style-dq 49: safe <style>p::before { content: " javascript\3a alert\28 1\29 " }</style>
+style-dq 50: safe <style>p::before { content: "data\3a text\2f html\2c \3c script\3e alert\28 1\29 \3c \2f script\3e " }</style>
+style-dq 51: safe <style>p::before { content: "https\3a \2f \2f example\2e com\2f a\3f b\3d 1\26 c\3d 2\23 d e" }</style>
+style-dq 52: safe <style>p::before { content: "red" }</style>
+style-dq 53: safe <style>p::before { content: "\23 ff8800" }</style>
+style-dq 54: safe <style>p::before { content: "12\2e 5\25 " }</style>
+style-dq 55: safe <style>p::before { content: "Fira Sans\2c  sans\2d serif" }</style>
+style-dq 56: safe <style>p::before { content: "plain text 123" }</style>
+style-dq 57: safe <style>p::before { content: "ünïcödé 日本語" }</style>
+style-dq 58: safe <style>p::before { content: "line one\a alert\28 1\29 " }</style>
+style-dq 59: safe <style>p::before { content: "line one\d alert\28 1\29 " }</style>
+style-dq 60: safe <style>p::before { content: "a alert\28 1\29 " }</style>
+style-dq 61: safe <style>p::before { content: "a alert\28 1\29 " }</style>
+style-dq 62: safe <style>p::before { content: "x\9 onload\3d alert\28 1\29 " }</style>
+style-dq 63: safe <style>p::before { content: "x\c onload\3d alert\28 1\29 " }</style>
+style-dq 64: safe <style>p::before { content: "x\a onload\3d alert\28 1\29 " }</style>
+style-dq 65: safe <style>p::before { content: "\22 \a \7d \3c \2f style\3e " }</style>
+style-dq 66: safe <style>p::before { content: "java\9 script\3a alert\28 1\29 " }</style>
+style-dq 67: safe <style>p::before { content: "\1 javascript\3a alert\28 1\29 " }</style>
+style-dq 68: safe <style>p::before { content: "a\7f b\1b c" }</style>
+style-dq 69: safe <style>p::before { content: " " }</style>
+style-dq 70: safe <style>p::before { content: "" }</style>
+style-sq 1: safe <style>p { font-family: '\3c \2f script\3e \3c script\3e alert\28 1\29 \3c \2f script\3e ', serif }</style>
+style-sq 2: safe <style>p { font-family: '\3c \2f SCRIPT \3e \3c img src\3d x onerror\3d alert\28 1\29 \3e ', serif }</style>
+style-sq 3: safe <style>p { font-family: '\22 \3b alert\28 1\29 \3b \2f \2f ', serif }</style>
+style-sq 4: safe <style>p { font-family: '\27 \3b alert\28 1\29 \3b \2f \2f ', serif }</style>
+style-sq 5: safe <style>p { font-family: '\5c \22 \3b alert\28 1\29 \3b \2f \2f ', serif }</style>
+style-sq 6: safe <style>p { font-family: '\5c \27 \3b alert\28 1\29 \3b \2f \2f ', serif }</style>
+style-sq 7: safe <style>p { font-family: '\5c ', serif }</style>
+style-sq 8: safe <style>p { font-family: '\5c \5c ', serif }</style>
+style-sq 9: safe <style>p { font-family: '\22 \3b alert\28 1\29 \2f \2f ', serif }</style>
+style-sq 10: safe <style>p { font-family: '\5c x22\3b alert\28 1\29 \2f \2f ', serif }</style>
+style-sq 11: safe <style>p { font-family: '\3c \21 \2d \2d \3c script\3e ', serif }</style>
+style-sq 12: safe <style>p { font-family: '\2d \2d \3e \3c script\3e alert\28 1\29 \3c \2f script\3e ', serif }</style>
+style-sq 13: safe <style>p { font-family: '\2d \2d \21 \3e \3c img src\3d x onerror\3d alert\28 1\29 \3e ', serif }</style>
+style-sq 14: safe <style>p { font-family: '\5d \5d \3e \3c script\3e alert\28 1\29 \3c \2f script\3e ', serif }</style>
+style-sq 15: safe <style>p { font-family: '\60 \3b alert\28 1\29 \3b \60 ', serif }</style>
+style-sq 16: safe <style>p { font-family: '\24 \7b alert\28 1\29 \7d ', serif }</style>
+style-sq 17: safe <style>p { font-family: '\7b \7b constructor\2e constructor\28 \27 alert\28 1\29 \27 \29 \28 \29 \7d \7d ', serif }</style>
+style-sq 18: safe <style>p { font-family: '\2a \2f alert\28 1\29 \2f \2a ', serif }</style>
+style-sq 19: safe <style>p { font-family: '\2f \22 \2d alert\28 1\29 \2d \22 \2f ', serif }</style>
+style-sq 20: safe <style>p { font-family: '\26 quot\3b \3b alert\28 1\29 \2f \2f ', serif }</style>
+style-sq 21: safe <style>p { font-family: '\26 \23 34\3b \3b alert\28 1\29 \2f \2f ', serif }</style>
+style-sq 22: safe <style>p { font-family: '\26 apos\3b \29 \3b alert\28 1\29 \2f \2f ', serif }</style>
+style-sq 23: safe <style>p { font-family: '\27 \29 \3b alert\28 1\29 \2f \2f ', serif }</style>
+style-sq 24: safe <style>p { font-family: '\22 \29 \3b alert\28 1\29 \2f \2f ', serif }</style>
+style-sq 25: safe <style>p { font-family: '\5f \5f proto\5f \5f ', serif }</style>
+style-sq 26: safe <style>p { font-family: '\3c \2f style\3e \3c script\3e alert\28 1\29 \3c \2f script\3e ', serif }</style>
+style-sq 27: safe <style>p { font-family: 'red\3b background\3a url\28 javascript\3a alert\28 1\29 \29 ', serif }</style>
+style-sq 28: safe <style>p { font-family: 'red\7d body\7b display\3a none', serif }</style>
+style-sq 29: safe <style>p { font-family: 'expression\28 alert\28 1\29 \29 ', serif }</style>
+style-sq 30: safe <style>p { font-family: 'url\28 https\3a \2f \2f evil\2e example\2f x\29 ', serif }</style>
+style-sq 31: safe <style>p { font-family: 'url\28 \27 \2f \2f evil\2e example\2f x\27 \29 ', serif }</style>
+style-sq 32: safe <style>p { font-family: 'red \21 important', serif }</style>
+style-sq 33: safe <style>p { font-family: '\5c 3c script\5c 3e ', serif }</style>
+style-sq 34: safe <style>p { font-family: '\5c 75 rl\28 x\29 ', serif }</style>
+style-sq 35: safe <style>p { font-family: '\22 \3b \7d \3c \2f style\3e \3c script\3e alert\28 1\29 \3c \2f script\3e ', serif }</style>
+style-sq 36: safe <style>p { font-family: '\27 \3b background\3a url\28 \2f \2f evil\2e example\29 ', serif }</style>
+style-sq 37: safe <style>p { font-family: '\2d moz\2d binding\3a url\28 \2f \2f evil\2e example\2f x\2e xml\23 a\29 ', serif }</style>
+style-sq 38: safe <style>p { font-family: 'x\3a expression\28 alert\28 1\29 \29 ', serif }</style>
+style-sq 39: safe <style>p { font-family: '\2f \2a \2a \2f red', serif }</style>
+style-sq 40: safe <style>p { font-family: 'a\2d \2d b', serif }</style>
+style-sq 41: safe <style>p { font-family: '\40 import \27 \2f \2f evil\2e example\2f a\2e css\27 ', serif }</style>
+style-sq 42: safe <style>p { font-family: 'x onmouseover\3d alert\28 1\29 ', serif }</style>
+style-sq 43: safe <style>p { font-family: 'x\2f onmouseover\3d alert\28 1\29 ', serif }</style>
+style-sq 44: safe <style>p { font-family: 'x\3e \3c script\3e alert\28 1\29 \3c \2f script\3e ', serif }</style>
+style-sq 45: safe <style>p { font-family: '\22 x\22  onload\3d \22 alert\28 1\29 ', serif }</style>
+style-sq 46: safe <style>p { font-family: '\60 x\60  onload\3d alert\28 1\29 ', serif }</style>
+style-sq 47: safe <style>p { font-family: 'x\3d y', serif }</style>
+style-sq 48: safe <style>p { font-family: 'javascript\3a alert\28 1\29 ', serif }</style>
+style-sq 49: safe <style>p { font-family: ' javascript\3a alert\28 1\29 ', serif }</style>
+style-sq 50: safe <style>p { font-family: 'data\3a text\2f html\2c \3c script\3e alert\28 1\29 \3c \2f script\3e ', serif }</style>
+style-sq 51: safe <style>p { font-family: 'https\3a \2f \2f example\2e com\2f a\3f b\3d 1\26 c\3d 2\23 d e', serif }</style>
+style-sq 52: safe <style>p { font-family: 'red', serif }</style>
+style-sq 53: safe <style>p { font-family: '\23 ff8800', serif }</style>
+style-sq 54: safe <style>p { font-family: '12\2e 5\25 ', serif }</style>
+style-sq 55: safe <style>p { font-family: 'Fira Sans\2c  sans\2d serif', serif }</style>
+style-sq 56: safe <style>p { font-family: 'plain text 123', serif }</style>
+style-sq 57: safe <style>p { font-family: 'ünïcödé 日本語', serif }</style>
+style-sq 58: safe <style>p { font-family: 'line one\a alert\28 1\29 ', serif }</style>
+style-sq 59: safe <style>p { font-family: 'line one\d alert\28 1\29 ', serif }</style>
+style-sq 60: safe <style>p { font-family: 'a alert\28 1\29 ', serif }</style>
+style-sq 61: safe <style>p { font-family: 'a alert\28 1\29 ', serif }</style>
+style-sq 62: safe <style>p { font-family: 'x\9 onload\3d alert\28 1\29 ', serif }</style>
+style-sq 63: safe <style>p { font-family: 'x\c onload\3d alert\28 1\29 ', serif }</style>
+style-sq 64: safe <style>p { font-family: 'x\a onload\3d alert\28 1\29 ', serif }</style>
+style-sq 65: safe <style>p { font-family: '\22 \a \7d \3c \2f style\3e ', serif }</style>
+style-sq 66: safe <style>p { font-family: 'java\9 script\3a alert\28 1\29 ', serif }</style>
+style-sq 67: safe <style>p { font-family: '\1 javascript\3a alert\28 1\29 ', serif }</style>
+style-sq 68: safe <style>p { font-family: 'a\7f b\1b c', serif }</style>
+style-sq 69: safe <style>p { font-family: ' ', serif }</style>
+style-sq 70: safe <style>p { font-family: '', serif }</style>
+attr-style-value 1: safe <p style="color: unsafe-css">x</p>
+attr-style-value 2: safe <p style="color: unsafe-css">x</p>
+attr-style-value 3: safe <p style="color: unsafe-css">x</p>
+attr-style-value 4: safe <p style="color: unsafe-css">x</p>
+attr-style-value 5: safe <p style="color: unsafe-css">x</p>
+attr-style-value 6: safe <p style="color: unsafe-css">x</p>
+attr-style-value 7: safe <p style="color: unsafe-css">x</p>
+attr-style-value 8: safe <p style="color: unsafe-css">x</p>
+attr-style-value 9: safe <p style="color: unsafe-css">x</p>
+attr-style-value 10: safe <p style="color: unsafe-css">x</p>
+attr-style-value 11: safe <p style="color: unsafe-css">x</p>
+attr-style-value 12: safe <p style="color: unsafe-css">x</p>
+attr-style-value 13: safe <p style="color: unsafe-css">x</p>
+attr-style-value 14: safe <p style="color: unsafe-css">x</p>
+attr-style-value 15: safe <p style="color: unsafe-css">x</p>
+attr-style-value 16: safe <p style="color: unsafe-css">x</p>
+attr-style-value 17: safe <p style="color: unsafe-css">x</p>
+attr-style-value 18: safe <p style="color: unsafe-css">x</p>
+attr-style-value 19: safe <p style="color: unsafe-css">x</p>
+attr-style-value 20: safe <p style="color: unsafe-css">x</p>
+attr-style-value 21: safe <p style="color: unsafe-css">x</p>
+attr-style-value 22: safe <p style="color: unsafe-css">x</p>
+attr-style-value 23: safe <p style="color: unsafe-css">x</p>
+attr-style-value 24: safe <p style="color: unsafe-css">x</p>
+attr-style-value 25: safe <p style="color: __proto__">x</p>
+attr-style-value 26: safe <p style="color: unsafe-css">x</p>
+attr-style-value 27: safe <p style="color: unsafe-css">x</p>
+attr-style-value 28: safe <p style="color: unsafe-css">x</p>
+attr-style-value 29: safe <p style="color: unsafe-css">x</p>
+attr-style-value 30: safe <p style="color: unsafe-css">x</p>
+attr-style-value 31: safe <p style="color: unsafe-css">x</p>
+attr-style-value 32: safe <p style="color: unsafe-css">x</p>
+attr-style-value 33: safe <p style="color: unsafe-css">x</p>
+attr-style-value 34: safe <p style="color: unsafe-css">x</p>
+attr-style-value 35: safe <p style="color: unsafe-css">x</p>
+attr-style-value 36: safe <p style="color: unsafe-css">x</p>
+attr-style-value 37: safe <p style="color: unsafe-css">x</p>
+attr-style-value 38: safe <p style="color: unsafe-css">x</p>
+attr-style-value 39: safe <p style="color: unsafe-css">x</p>
+attr-style-value 40: safe <p style="color: unsafe-css">x</p>
+attr-style-value 41: safe <p style="color: unsafe-css">x</p>
+attr-style-value 42: safe <p style="color: unsafe-css">x</p>
+attr-style-value 43: safe <p style="color: unsafe-css">x</p>
+attr-style-value 44: safe <p style="color: unsafe-css">x</p>
+attr-style-value 45: safe <p style="color: unsafe-css">x</p>
+attr-style-value 46: safe <p style="color: unsafe-css">x</p>
+attr-style-value 47: safe <p style="color: unsafe-css">x</p>
+attr-style-value 48: safe <p style="color: unsafe-css">x</p>
+attr-style-value 49: safe <p style="color: unsafe-css">x</p>
+attr-style-value 50: safe <p style="color: unsafe-css">x</p>
+attr-style-value 51: safe <p style="color: unsafe-css">x</p>
+attr-style-value 52: safe <p style="color: red">x</p>
+attr-style-value 53: safe <p style="color: #ff8800">x</p>
+attr-style-value 54: safe <p style="color: 12.5%">x</p>
+attr-style-value 55: safe <p style="color: Fira Sans, sans-serif">x</p>
+attr-style-value 56: safe <p style="color: plain text 123">x</p>
+attr-style-value 57: safe <p style="color: ünïcödé 日本語">x</p>
+attr-style-value 58: safe <p style="color: unsafe-css">x</p>
+attr-style-value 59: safe <p style="color: unsafe-css">x</p>
+attr-style-value 60: safe <p style="color: unsafe-css">x</p>
+attr-style-value 61: safe <p style="color: unsafe-css">x</p>
+attr-style-value 62: safe <p style="color: unsafe-css">x</p>
+attr-style-value 63: safe <p style="color: unsafe-css">x</p>
+attr-style-value 64: safe <p style="color: unsafe-css">x</p>
+attr-style-value 65: safe <p style="color: unsafe-css">x</p>
+attr-style-value 66: safe <p style="color: unsafe-css">x</p>
+attr-style-value 67: safe <p style="color: unsafe-css">x</p>
+attr-style-value 68: safe <p style="color: unsafe-css">x</p>
+attr-style-value 69: safe <p style="color:  ">x</p>
+attr-style-value 70: safe <p style="color: ">x</p>
+attr-style-sq 1: safe <p style="font-family: '\3c \2f script\3e \3c script\3e alert\28 1\29 \3c \2f script\3e '">x</p>
+attr-style-sq 2: safe <p style="font-family: '\3c \2f SCRIPT \3e \3c img src\3d x onerror\3d alert\28 1\29 \3e '">x</p>
+attr-style-sq 3: safe <p style="font-family: '\22 \3b alert\28 1\29 \3b \2f \2f '">x</p>
+attr-style-sq 4: safe <p style="font-family: '\27 \3b alert\28 1\29 \3b \2f \2f '">x</p>
+attr-style-sq 5: safe <p style="font-family: '\5c \22 \3b alert\28 1\29 \3b \2f \2f '">x</p>
+attr-style-sq 6: safe <p style="font-family: '\5c \27 \3b alert\28 1\29 \3b \2f \2f '">x</p>
+attr-style-sq 7: safe <p style="font-family: '\5c '">x</p>
+attr-style-sq 8: safe <p style="font-family: '\5c \5c '">x</p>
+attr-style-sq 9: safe <p style="font-family: '\22 \3b alert\28 1\29 \2f \2f '">x</p>
+attr-style-sq 10: safe <p style="font-family: '\5c x22\3b alert\28 1\29 \2f \2f '">x</p>
+attr-style-sq 11: safe <p style="font-family: '\3c \21 \2d \2d \3c script\3e '">x</p>
+attr-style-sq 12: safe <p style="font-family: '\2d \2d \3e \3c script\3e alert\28 1\29 \3c \2f script\3e '">x</p>
+attr-style-sq 13: safe <p style="font-family: '\2d \2d \21 \3e \3c img src\3d x onerror\3d alert\28 1\29 \3e '">x</p>
+attr-style-sq 14: safe <p style="font-family: '\5d \5d \3e \3c script\3e alert\28 1\29 \3c \2f script\3e '">x</p>
+attr-style-sq 15: safe <p style="font-family: '\60 \3b alert\28 1\29 \3b \60 '">x</p>
+attr-style-sq 16: safe <p style="font-family: '\24 \7b alert\28 1\29 \7d '">x</p>
+attr-style-sq 17: safe <p style="font-family: '\7b \7b constructor\2e constructor\28 \27 alert\28 1\29 \27 \29 \28 \29 \7d \7d '">x</p>
+attr-style-sq 18: safe <p style="font-family: '\2a \2f alert\28 1\29 \2f \2a '">x</p>
+attr-style-sq 19: safe <p style="font-family: '\2f \22 \2d alert\28 1\29 \2d \22 \2f '">x</p>
+attr-style-sq 20: safe <p style="font-family: '\26 quot\3b \3b alert\28 1\29 \2f \2f '">x</p>
+attr-style-sq 21: safe <p style="font-family: '\26 \23 34\3b \3b alert\28 1\29 \2f \2f '">x</p>
+attr-style-sq 22: safe <p style="font-family: '\26 apos\3b \29 \3b alert\28 1\29 \2f \2f '">x</p>
+attr-style-sq 23: safe <p style="font-family: '\27 \29 \3b alert\28 1\29 \2f \2f '">x</p>
+attr-style-sq 24: safe <p style="font-family: '\22 \29 \3b alert\28 1\29 \2f \2f '">x</p>
+attr-style-sq 25: safe <p style="font-family: '\5f \5f proto\5f \5f '">x</p>
+attr-style-sq 26: safe <p style="font-family: '\3c \2f style\3e \3c script\3e alert\28 1\29 \3c \2f script\3e '">x</p>
+attr-style-sq 27: safe <p style="font-family: 'red\3b background\3a url\28 javascript\3a alert\28 1\29 \29 '">x</p>
+attr-style-sq 28: safe <p style="font-family: 'red\7d body\7b display\3a none'">x</p>
+attr-style-sq 29: safe <p style="font-family: 'expression\28 alert\28 1\29 \29 '">x</p>
+attr-style-sq 30: safe <p style="font-family: 'url\28 https\3a \2f \2f evil\2e example\2f x\29 '">x</p>
+attr-style-sq 31: safe <p style="font-family: 'url\28 \27 \2f \2f evil\2e example\2f x\27 \29 '">x</p>
+attr-style-sq 32: safe <p style="font-family: 'red \21 important'">x</p>
+attr-style-sq 33: safe <p style="font-family: '\5c 3c script\5c 3e '">x</p>
+attr-style-sq 34: safe <p style="font-family: '\5c 75 rl\28 x\29 '">x</p>
+attr-style-sq 35: safe <p style="font-family: '\22 \3b \7d \3c \2f style\3e \3c script\3e alert\28 1\29 \3c \2f script\3e '">x</p>
+attr-style-sq 36: safe <p style="font-family: '\27 \3b background\3a url\28 \2f \2f evil\2e example\29 '">x</p>
+attr-style-sq 37: safe <p style="font-family: '\2d moz\2d binding\3a url\28 \2f \2f evil\2e example\2f x\2e xml\23 a\29 '">x</p>
+attr-style-sq 38: safe <p style="font-family: 'x\3a expression\28 alert\28 1\29 \29 '">x</p>
+attr-style-sq 39: safe <p style="font-family: '\2f \2a \2a \2f red'">x</p>
+attr-style-sq 40: safe <p style="font-family: 'a\2d \2d b'">x</p>
+attr-style-sq 41: safe <p style="font-family: '\40 import \27 \2f \2f evil\2e example\2f a\2e css\27 '">x</p>
+attr-style-sq 42: safe <p style="font-family: 'x onmouseover\3d alert\28 1\29 '">x</p>
+attr-style-sq 43: safe <p style="font-family: 'x\2f onmouseover\3d alert\28 1\29 '">x</p>
+attr-style-sq 44: safe <p style="font-family: 'x\3e \3c script\3e alert\28 1\29 \3c \2f script\3e '">x</p>
+attr-style-sq 45: safe <p style="font-family: '\22 x\22  onload\3d \22 alert\28 1\29 '">x</p>
+attr-style-sq 46: safe <p style="font-family: '\60 x\60  onload\3d alert\28 1\29 '">x</p>
+attr-style-sq 47: safe <p style="font-family: 'x\3d y'">x</p>
+attr-style-sq 48: safe <p style="font-family: 'javascript\3a alert\28 1\29 '">x</p>
+attr-style-sq 49: safe <p style="font-family: ' javascript\3a alert\28 1\29 '">x</p>
+attr-style-sq 50: safe <p style="font-family: 'data\3a text\2f html\2c \3c script\3e alert\28 1\29 \3c \2f script\3e '">x</p>
+attr-style-sq 51: safe <p style="font-family: 'https\3a \2f \2f example\2e com\2f a\3f b\3d 1\26 c\3d 2\23 d e'">x</p>
+attr-style-sq 52: safe <p style="font-family: 'red'">x</p>
+attr-style-sq 53: safe <p style="font-family: '\23 ff8800'">x</p>
+attr-style-sq 54: safe <p style="font-family: '12\2e 5\25 '">x</p>
+attr-style-sq 55: safe <p style="font-family: 'Fira Sans\2c  sans\2d serif'">x</p>
+attr-style-sq 56: safe <p style="font-family: 'plain text 123'">x</p>
+attr-style-sq 57: safe <p style="font-family: 'ünïcödé 日本語'">x</p>
+attr-style-sq 58: safe <p style="font-family: 'line one\a alert\28 1\29 '">x</p>
+attr-style-sq 59: safe <p style="font-family: 'line one\d alert\28 1\29 '">x</p>
+attr-style-sq 60: safe <p style="font-family: 'a alert\28 1\29 '">x</p>
+attr-style-sq 61: safe <p style="font-family: 'a alert\28 1\29 '">x</p>
+attr-style-sq 62: safe <p style="font-family: 'x\9 onload\3d alert\28 1\29 '">x</p>
+attr-style-sq 63: safe <p style="font-family: 'x\c onload\3d alert\28 1\29 '">x</p>
+attr-style-sq 64: safe <p style="font-family: 'x\a onload\3d alert\28 1\29 '">x</p>
+attr-style-sq 65: safe <p style="font-family: '\22 \a \7d \3c \2f style\3e '">x</p>
+attr-style-sq 66: safe <p style="font-family: 'java\9 script\3a alert\28 1\29 '">x</p>
+attr-style-sq 67: safe <p style="font-family: '\1 javascript\3a alert\28 1\29 '">x</p>
+attr-style-sq 68: safe <p style="font-family: 'a\7f b\1b c'">x</p>
+attr-style-sq 69: safe <p style="font-family: ' '">x</p>
+attr-style-sq 70: safe <p style="font-family: ''">x</p>
+attr-style-dq 1: safe <p style='content: "\3c \2f script\3e \3c script\3e alert\28 1\29 \3c \2f script\3e "'>x</p>
+attr-style-dq 2: safe <p style='content: "\3c \2f SCRIPT \3e \3c img src\3d x onerror\3d alert\28 1\29 \3e "'>x</p>
+attr-style-dq 3: safe <p style='content: "\22 \3b alert\28 1\29 \3b \2f \2f "'>x</p>
+attr-style-dq 4: safe <p style='content: "\27 \3b alert\28 1\29 \3b \2f \2f "'>x</p>
+attr-style-dq 5: safe <p style='content: "\5c \22 \3b alert\28 1\29 \3b \2f \2f "'>x</p>
+attr-style-dq 6: safe <p style='content: "\5c \27 \3b alert\28 1\29 \3b \2f \2f "'>x</p>
+attr-style-dq 7: safe <p style='content: "\5c "'>x</p>
+attr-style-dq 8: safe <p style='content: "\5c \5c "'>x</p>
+attr-style-dq 9: safe <p style='content: "\22 \3b alert\28 1\29 \2f \2f "'>x</p>
+attr-style-dq 10: safe <p style='content: "\5c x22\3b alert\28 1\29 \2f \2f "'>x</p>
+attr-style-dq 11: safe <p style='content: "\3c \21 \2d \2d \3c script\3e "'>x</p>
+attr-style-dq 12: safe <p style='content: "\2d \2d \3e \3c script\3e alert\28 1\29 \3c \2f script\3e "'>x</p>
+attr-style-dq 13: safe <p style='content: "\2d \2d \21 \3e \3c img src\3d x onerror\3d alert\28 1\29 \3e "'>x</p>
+attr-style-dq 14: safe <p style='content: "\5d \5d \3e \3c script\3e alert\28 1\29 \3c \2f script\3e "'>x</p>
+attr-style-dq 15: safe <p style='content: "\60 \3b alert\28 1\29 \3b \60 "'>x</p>
+attr-style-dq 16: safe <p style='content: "\24 \7b alert\28 1\29 \7d "'>x</p>
+attr-style-dq 17: safe <p style='content: "\7b \7b constructor\2e constructor\28 \27 alert\28 1\29 \27 \29 \28 \29 \7d \7d "'>x</p>
+attr-style-dq 18: safe <p style='content: "\2a \2f alert\28 1\29 \2f \2a "'>x</p>
+attr-style-dq 19: safe <p style='content: "\2f \22 \2d alert\28 1\29 \2d \22 \2f "'>x</p>
+attr-style-dq 20: safe <p style='content: "\26 quot\3b \3b alert\28 1\29 \2f \2f "'>x</p>
+attr-style-dq 21: safe <p style='content: "\26 \23 34\3b \3b alert\28 1\29 \2f \2f "'>x</p>
+attr-style-dq 22: safe <p style='content: "\26 apos\3b \29 \3b alert\28 1\29 \2f \2f "'>x</p>
+attr-style-dq 23: safe <p style='content: "\27 \29 \3b alert\28 1\29 \2f \2f "'>x</p>
+attr-style-dq 24: safe <p style='content: "\22 \29 \3b alert\28 1\29 \2f \2f "'>x</p>
+attr-style-dq 25: safe <p style='content: "\5f \5f proto\5f \5f "'>x</p>
+attr-style-dq 26: safe <p style='content: "\3c \2f style\3e \3c script\3e alert\28 1\29 \3c \2f script\3e "'>x</p>
+attr-style-dq 27: safe <p style='content: "red\3b background\3a url\28 javascript\3a alert\28 1\29 \29 "'>x</p>
+attr-style-dq 28: safe <p style='content: "red\7d body\7b display\3a none"'>x</p>
+attr-style-dq 29: safe <p style='content: "expression\28 alert\28 1\29 \29 "'>x</p>
+attr-style-dq 30: safe <p style='content: "url\28 https\3a \2f \2f evil\2e example\2f x\29 "'>x</p>
+attr-style-dq 31: safe <p style='content: "url\28 \27 \2f \2f evil\2e example\2f x\27 \29 "'>x</p>
+attr-style-dq 32: safe <p style='content: "red \21 important"'>x</p>
+attr-style-dq 33: safe <p style='content: "\5c 3c script\5c 3e "'>x</p>
+attr-style-dq 34: safe <p style='content: "\5c 75 rl\28 x\29 "'>x</p>
+attr-style-dq 35: safe <p style='content: "\22 \3b \7d \3c \2f style\3e \3c script\3e alert\28 1\29 \3c \2f script\3e "'>x</p>
+attr-style-dq 36: safe <p style='content: "\27 \3b background\3a url\28 \2f \2f evil\2e example\29 "'>x</p>
+attr-style-dq 37: safe <p style='content: "\2d moz\2d binding\3a url\28 \2f \2f evil\2e example\2f x\2e xml\23 a\29 "'>x</p>
+attr-style-dq 38: safe <p style='content: "x\3a expression\28 alert\28 1\29 \29 "'>x</p>
+attr-style-dq 39: safe <p style='content: "\2f \2a \2a \2f red"'>x</p>
+attr-style-dq 40: safe <p style='content: "a\2d \2d b"'>x</p>
+attr-style-dq 41: safe <p style='content: "\40 import \27 \2f \2f evil\2e example\2f a\2e css\27 "'>x</p>
+attr-style-dq 42: safe <p style='content: "x onmouseover\3d alert\28 1\29 "'>x</p>
+attr-style-dq 43: safe <p style='content: "x\2f onmouseover\3d alert\28 1\29 "'>x</p>
+attr-style-dq 44: safe <p style='content: "x\3e \3c script\3e alert\28 1\29 \3c \2f script\3e "'>x</p>
+attr-style-dq 45: safe <p style='content: "\22 x\22  onload\3d \22 alert\28 1\29 "'>x</p>
+attr-style-dq 46: safe <p style='content: "\60 x\60  onload\3d alert\28 1\29 "'>x</p>
+attr-style-dq 47: safe <p style='content: "x\3d y"'>x</p>
+attr-style-dq 48: safe <p style='content: "javascript\3a alert\28 1\29 "'>x</p>
+attr-style-dq 49: safe <p style='content: " javascript\3a alert\28 1\29 "'>x</p>
+attr-style-dq 50: safe <p style='content: "data\3a text\2f html\2c \3c script\3e alert\28 1\29 \3c \2f script\3e "'>x</p>
+attr-style-dq 51: safe <p style='content: "https\3a \2f \2f example\2e com\2f a\3f b\3d 1\26 c\3d 2\23 d e"'>x</p>
+attr-style-dq 52: safe <p style='content: "red"'>x</p>
+attr-style-dq 53: safe <p style='content: "\23 ff8800"'>x</p>
+attr-style-dq 54: safe <p style='content: "12\2e 5\25 "'>x</p>
+attr-style-dq 55: safe <p style='content: "Fira Sans\2c  sans\2d serif"'>x</p>
+attr-style-dq 56: safe <p style='content: "plain text 123"'>x</p>
+attr-style-dq 57: safe <p style='content: "ünïcödé 日本語"'>x</p>
+attr-style-dq 58: safe <p style='content: "line one\a alert\28 1\29 "'>x</p>
+attr-style-dq 59: safe <p style='content: "line one\d alert\28 1\29 "'>x</p>
+attr-style-dq 60: safe <p style='content: "a alert\28 1\29 "'>x</p>
+attr-style-dq 61: safe <p style='content: "a alert\28 1\29 "'>x</p>
+attr-style-dq 62: safe <p style='content: "x\9 onload\3d alert\28 1\29 "'>x</p>
+attr-style-dq 63: safe <p style='content: "x\c onload\3d alert\28 1\29 "'>x</p>
+attr-style-dq 64: safe <p style='content: "x\a onload\3d alert\28 1\29 "'>x</p>
+attr-style-dq 65: safe <p style='content: "\22 \a \7d \3c \2f style\3e "'>x</p>
+attr-style-dq 66: safe <p style='content: "java\9 script\3a alert\28 1\29 "'>x</p>
+attr-style-dq 67: safe <p style='content: "\1 javascript\3a alert\28 1\29 "'>x</p>
+attr-style-dq 68: safe <p style='content: "a\7f b\1b c"'>x</p>
+attr-style-dq 69: safe <p style='content: " "'>x</p>
+attr-style-dq 70: safe <p style='content: ""'>x</p>
+unquoted 1: safe <p title=&#60;&#47;script&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted 2: safe <p title=&#60;&#47;SCRIPT&#32;&#62;&#60;img&#32;src&#61;x&#32;onerror&#61;alert&#40;1&#41;&#62;>x</p>
+unquoted 3: safe <p title=&#34;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</p>
+unquoted 4: safe <p title=&#39;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</p>
+unquoted 5: safe <p title=&#92;&#34;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</p>
+unquoted 6: safe <p title=&#92;&#39;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</p>
+unquoted 7: safe <p title=&#92;>x</p>
+unquoted 8: safe <p title=&#92;&#92;>x</p>
+unquoted 9: safe <p title=&#34;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted 10: safe <p title=&#92;x22&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted 11: safe <p title=&#60;&#33;--&#60;script&#62;>x</p>
+unquoted 12: safe <p title=--&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted 13: safe <p title=--&#33;&#62;&#60;img&#32;src&#61;x&#32;onerror&#61;alert&#40;1&#41;&#62;>x</p>
+unquoted 14: safe <p title=&#93;&#93;&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted 15: safe <p title=&#96;&#59;alert&#40;1&#41;&#59;&#96;>x</p>
+unquoted 16: safe <p title=&#36;&#123;alert&#40;1&#41;&#125;>x</p>
+unquoted 17: safe <p title=&#123;&#123;constructor.constructor&#40;&#39;alert&#40;1&#41;&#39;&#41;&#40;&#41;&#125;&#125;>x</p>
+unquoted 18: safe <p title=&#42;&#47;alert&#40;1&#41;&#47;&#42;>x</p>
+unquoted 19: safe <p title=&#47;&#34;-alert&#40;1&#41;-&#34;&#47;>x</p>
+unquoted 20: safe <p title=&#38;quot&#59;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted 21: safe <p title=&#38;&#35;34&#59;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted 22: safe <p title=&#38;apos&#59;&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted 23: safe <p title=&#39;&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted 24: safe <p title=&#34;&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted 25: safe <p title=__proto__>x</p>
+unquoted 26: safe <p title=&#60;&#47;style&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted 27: safe <p title=red&#59;background&#58;url&#40;javascript&#58;alert&#40;1&#41;&#41;>x</p>
+unquoted 28: safe <p title=red&#125;body&#123;display&#58;none>x</p>
+unquoted 29: safe <p title=expression&#40;alert&#40;1&#41;&#41;>x</p>
+unquoted 30: safe <p title=url&#40;https&#58;&#47;&#47;evil.example&#47;x&#41;>x</p>
+unquoted 31: safe <p title=url&#40;&#39;&#47;&#47;evil.example&#47;x&#39;&#41;>x</p>
+unquoted 32: safe <p title=red&#32;&#33;important>x</p>
+unquoted 33: safe <p title=&#92;3c&#32;script&#92;3e&#32;>x</p>
+unquoted 34: safe <p title=&#92;75&#32;rl&#40;x&#41;>x</p>
+unquoted 35: safe <p title=&#34;&#59;&#125;&#60;&#47;style&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted 36: safe <p title=&#39;&#59;background&#58;url&#40;&#47;&#47;evil.example&#41;>x</p>
+unquoted 37: safe <p title=-moz-binding&#58;url&#40;&#47;&#47;evil.example&#47;x.xml&#35;a&#41;>x</p>
+unquoted 38: safe <p title=x&#58;expression&#40;alert&#40;1&#41;&#41;>x</p>
+unquoted 39: safe <p title=&#47;&#42;&#42;&#47;red>x</p>
+unquoted 40: safe <p title=a--b>x</p>
+unquoted 41: safe <p title=&#64;import&#32;&#39;&#47;&#47;evil.example&#47;a.css&#39;>x</p>
+unquoted 42: safe <p title=x&#32;onmouseover&#61;alert&#40;1&#41;>x</p>
+unquoted 43: safe <p title=x&#47;onmouseover&#61;alert&#40;1&#41;>x</p>
+unquoted 44: safe <p title=x&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted 45: safe <p title=&#34;x&#34;&#32;onload&#61;&#34;alert&#40;1&#41;>x</p>
+unquoted 46: safe <p title=&#96;x&#96;&#32;onload&#61;alert&#40;1&#41;>x</p>
+unquoted 47: safe <p title=x&#61;y>x</p>
+unquoted 48: safe <p title=javascript&#58;alert&#40;1&#41;>x</p>
+unquoted 49: safe <p title=&#32;javascript&#58;alert&#40;1&#41;>x</p>
+unquoted 50: safe <p title=data&#58;text&#47;html&#44;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted 51: safe <p title=https&#58;&#47;&#47;example.com&#47;a&#63;b&#61;1&#38;c&#61;2&#35;d&#32;e>x</p>
+unquoted 52: safe <p title=red>x</p>
+unquoted 53: safe <p title=&#35;ff8800>x</p>
+unquoted 54: safe <p title=12.5&#37;>x</p>
+unquoted 55: safe <p title=Fira&#32;Sans&#44;&#32;sans-serif>x</p>
+unquoted 56: safe <p title=plain&#32;text&#32;123>x</p>
+unquoted 57: safe <p title=ünïcödé&#32;日本語>x</p>
+unquoted 58: safe <p title=line&#32;one&#10;alert&#40;1&#41;>x</p>
+unquoted 59: safe <p title=line&#32;one&#13;alert&#40;1&#41;>x</p>
+unquoted 60: safe <p title=a alert&#40;1&#41;>x</p>
+unquoted 61: safe <p title=a alert&#40;1&#41;>x</p>
+unquoted 62: safe <p title=x&#9;onload&#61;alert&#40;1&#41;>x</p>
+unquoted 63: safe <p title=x&#12;onload&#61;alert&#40;1&#41;>x</p>
+unquoted 64: safe <p title=x&#10;onload&#61;alert&#40;1&#41;>x</p>
+unquoted 65: safe <p title=&#34;&#10;&#125;&#60;&#47;style&#62;>x</p>
+unquoted 66: safe <p title=java&#9;script&#58;alert&#40;1&#41;>x</p>
+unquoted 67: safe <p title=&#1;javascript&#58;alert&#40;1&#41;>x</p>
+unquoted 68: safe <p title=a&#127;b&#27;c>x</p>
+unquoted 69: safe <p title=&#32;>x</p>
+unquoted 70: safe <p title="">x</p>
+unquoted-then-attr 1: safe <input value=&#60;&#47;script&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62; name=q>
+unquoted-then-attr 2: safe <input value=&#60;&#47;SCRIPT&#32;&#62;&#60;img&#32;src&#61;x&#32;onerror&#61;alert&#40;1&#41;&#62; name=q>
+unquoted-then-attr 3: safe <input value=&#34;&#59;alert&#40;1&#41;&#59;&#47;&#47; name=q>
+unquoted-then-attr 4: safe <input value=&#39;&#59;alert&#40;1&#41;&#59;&#47;&#47; name=q>
+unquoted-then-attr 5: safe <input value=&#92;&#34;&#59;alert&#40;1&#41;&#59;&#47;&#47; name=q>
+unquoted-then-attr 6: safe <input value=&#92;&#39;&#59;alert&#40;1&#41;&#59;&#47;&#47; name=q>
+unquoted-then-attr 7: safe <input value=&#92; name=q>
+unquoted-then-attr 8: safe <input value=&#92;&#92; name=q>
+unquoted-then-attr 9: safe <input value=&#34;&#59;alert&#40;1&#41;&#47;&#47; name=q>
+unquoted-then-attr 10: safe <input value=&#92;x22&#59;alert&#40;1&#41;&#47;&#47; name=q>
+unquoted-then-attr 11: safe <input value=&#60;&#33;--&#60;script&#62; name=q>
+unquoted-then-attr 12: safe <input value=--&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62; name=q>
+unquoted-then-attr 13: safe <input value=--&#33;&#62;&#60;img&#32;src&#61;x&#32;onerror&#61;alert&#40;1&#41;&#62; name=q>
+unquoted-then-attr 14: safe <input value=&#93;&#93;&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62; name=q>
+unquoted-then-attr 15: safe <input value=&#96;&#59;alert&#40;1&#41;&#59;&#96; name=q>
+unquoted-then-attr 16: safe <input value=&#36;&#123;alert&#40;1&#41;&#125; name=q>
+unquoted-then-attr 17: safe <input value=&#123;&#123;constructor.constructor&#40;&#39;alert&#40;1&#41;&#39;&#41;&#40;&#41;&#125;&#125; name=q>
+unquoted-then-attr 18: safe <input value=&#42;&#47;alert&#40;1&#41;&#47;&#42; name=q>
+unquoted-then-attr 19: safe <input value=&#47;&#34;-alert&#40;1&#41;-&#34;&#47; name=q>
+unquoted-then-attr 20: safe <input value=&#38;quot&#59;&#59;alert&#40;1&#41;&#47;&#47; name=q>
+unquoted-then-attr 21: safe <input value=&#38;&#35;34&#59;&#59;alert&#40;1&#41;&#47;&#47; name=q>
+unquoted-then-attr 22: safe <input value=&#38;apos&#59;&#41;&#59;alert&#40;1&#41;&#47;&#47; name=q>
+unquoted-then-attr 23: safe <input value=&#39;&#41;&#59;alert&#40;1&#41;&#47;&#47; name=q>
+unquoted-then-attr 24: safe <input value=&#34;&#41;&#59;alert&#40;1&#41;&#47;&#47; name=q>
+unquoted-then-attr 25: safe <input value=__proto__ name=q>
+unquoted-then-attr 26: safe <input value=&#60;&#47;style&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62; name=q>
+unquoted-then-attr 27: safe <input value=red&#59;background&#58;url&#40;javascript&#58;alert&#40;1&#41;&#41; name=q>
+unquoted-then-attr 28: safe <input value=red&#125;body&#123;display&#58;none name=q>
+unquoted-then-attr 29: safe <input value=expression&#40;alert&#40;1&#41;&#41; name=q>
+unquoted-then-attr 30: safe <input value=url&#40;https&#58;&#47;&#47;evil.example&#47;x&#41; name=q>
+unquoted-then-attr 31: safe <input value=url&#40;&#39;&#47;&#47;evil.example&#47;x&#39;&#41; name=q>
+unquoted-then-attr 32: safe <input value=red&#32;&#33;important name=q>
+unquoted-then-attr 33: safe <input value=&#92;3c&#32;script&#92;3e&#32; name=q>
+unquoted-then-attr 34: safe <input value=&#92;75&#32;rl&#40;x&#41; name=q>
+unquoted-then-attr 35: safe <input value=&#34;&#59;&#125;&#60;&#47;style&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62; name=q>
+unquoted-then-attr 36: safe <input value=&#39;&#59;background&#58;url&#40;&#47;&#47;evil.example&#41; name=q>
+unquoted-then-attr 37: safe <input value=-moz-binding&#58;url&#40;&#47;&#47;evil.example&#47;x.xml&#35;a&#41; name=q>
+unquoted-then-attr 38: safe <input value=x&#58;expression&#40;alert&#40;1&#41;&#41; name=q>
+unquoted-then-attr 39: safe <input value=&#47;&#42;&#42;&#47;red name=q>
+unquoted-then-attr 40: safe <input value=a--b name=q>
+unquoted-then-attr 41: safe <input value=&#64;import&#32;&#39;&#47;&#47;evil.example&#47;a.css&#39; name=q>
+unquoted-then-attr 42: safe <input value=x&#32;onmouseover&#61;alert&#40;1&#41; name=q>
+unquoted-then-attr 43: safe <input value=x&#47;onmouseover&#61;alert&#40;1&#41; name=q>
+unquoted-then-attr 44: safe <input value=x&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62; name=q>
+unquoted-then-attr 45: safe <input value=&#34;x&#34;&#32;onload&#61;&#34;alert&#40;1&#41; name=q>
+unquoted-then-attr 46: safe <input value=&#96;x&#96;&#32;onload&#61;alert&#40;1&#41; name=q>
+unquoted-then-attr 47: safe <input value=x&#61;y name=q>
+unquoted-then-attr 48: safe <input value=javascript&#58;alert&#40;1&#41; name=q>
+unquoted-then-attr 49: safe <input value=&#32;javascript&#58;alert&#40;1&#41; name=q>
+unquoted-then-attr 50: safe <input value=data&#58;text&#47;html&#44;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62; name=q>
+unquoted-then-attr 51: safe <input value=https&#58;&#47;&#47;example.com&#47;a&#63;b&#61;1&#38;c&#61;2&#35;d&#32;e name=q>
+unquoted-then-attr 52: safe <input value=red name=q>
+unquoted-then-attr 53: safe <input value=&#35;ff8800 name=q>
+unquoted-then-attr 54: safe <input value=12.5&#37; name=q>
+unquoted-then-attr 55: safe <input value=Fira&#32;Sans&#44;&#32;sans-serif name=q>
+unquoted-then-attr 56: safe <input value=plain&#32;text&#32;123 name=q>
+unquoted-then-attr 57: safe <input value=ünïcödé&#32;日本語 name=q>
+unquoted-then-attr 58: safe <input value=line&#32;one&#10;alert&#40;1&#41; name=q>
+unquoted-then-attr 59: safe <input value=line&#32;one&#13;alert&#40;1&#41; name=q>
+unquoted-then-attr 60: safe <input value=a alert&#40;1&#41; name=q>
+unquoted-then-attr 61: safe <input value=a alert&#40;1&#41; name=q>
+unquoted-then-attr 62: safe <input value=x&#9;onload&#61;alert&#40;1&#41; name=q>
+unquoted-then-attr 63: safe <input value=x&#12;onload&#61;alert&#40;1&#41; name=q>
+unquoted-then-attr 64: safe <input value=x&#10;onload&#61;alert&#40;1&#41; name=q>
+unquoted-then-attr 65: safe <input value=&#34;&#10;&#125;&#60;&#47;style&#62; name=q>
+unquoted-then-attr 66: safe <input value=java&#9;script&#58;alert&#40;1&#41; name=q>
+unquoted-then-attr 67: safe <input value=&#1;javascript&#58;alert&#40;1&#41; name=q>
+unquoted-then-attr 68: safe <input value=a&#127;b&#27;c name=q>
+unquoted-then-attr 69: safe <input value=&#32; name=q>
+unquoted-then-attr 70: safe <input value="" name=q>
+unquoted-url 1: safe <a href=&#37;3C&#47;script&#37;3E&#37;3Cscript&#37;3Ealert&#40;1&#41;&#37;3C&#47;script&#37;3E>x</a>
+unquoted-url 2: safe <a href=&#37;3C&#47;SCRIPT&#37;20&#37;3E&#37;3Cimg&#37;20src&#61;x&#37;20onerror&#61;alert&#40;1&#41;&#37;3E>x</a>
+unquoted-url 3: safe <a href=&#37;22&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</a>
+unquoted-url 4: safe <a href=&#39;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</a>
+unquoted-url 5: safe <a href=&#37;5C&#37;22&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</a>
+unquoted-url 6: safe <a href=&#37;5C&#39;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</a>
+unquoted-url 7: safe <a href=&#37;5C>x</a>
+unquoted-url 8: safe <a href=&#37;5C&#37;5C>x</a>
+unquoted-url 9: safe <a href=&#37;22&#59;alert&#40;1&#41;&#47;&#47;>x</a>
+unquoted-url 10: safe <a href=&#37;5Cx22&#59;alert&#40;1&#41;&#47;&#47;>x</a>
+unquoted-url 11: safe <a href=&#37;3C&#33;--&#37;3Cscript&#37;3E>x</a>
+unquoted-url 12: safe <a href=--&#37;3E&#37;3Cscript&#37;3Ealert&#40;1&#41;&#37;3C&#47;script&#37;3E>x</a>
+unquoted-url 13: safe <a href=--&#33;&#37;3E&#37;3Cimg&#37;20src&#61;x&#37;20onerror&#61;alert&#40;1&#41;&#37;3E>x</a>
+unquoted-url 14: safe <a href=&#93;&#93;&#37;3E&#37;3Cscript&#37;3Ealert&#40;1&#41;&#37;3C&#47;script&#37;3E>x</a>
+unquoted-url 15: safe <a href=&#37;60&#59;alert&#40;1&#41;&#59;&#37;60>x</a>
+unquoted-url 16: safe <a href=&#36;&#37;7Balert&#40;1&#41;&#37;7D>x</a>
+unquoted-url 17: safe <a href=&#37;7B&#37;7Bconstructor.constructor&#40;&#39;alert&#40;1&#41;&#39;&#41;&#40;&#41;&#37;7D&#37;7D>x</a>
+unquoted-url 18: safe <a href=&#42;&#47;alert&#40;1&#41;&#47;&#42;>x</a>
+unquoted-url 19: safe <a href=&#47;&#37;22-alert&#40;1&#41;-&#37;22&#47;>x</a>
+unquoted-url 20: safe <a href=&#38;quot&#59;&#59;alert&#40;1&#41;&#47;&#47;>x</a>
+unquoted-url 21: safe <a href=&#38;&#35;34&#59;&#59;alert&#40;1&#41;&#47;&#47;>x</a>
+unquoted-url 22: safe <a href=&#38;apos&#59;&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</a>
+unquoted-url 23: safe <a href=&#39;&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</a>
+unquoted-url 24: safe <a href=&#37;22&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</a>
+unquoted-url 25: safe <a href=__proto__>x</a>
+unquoted-url 26: safe <a href=&#37;3C&#47;style&#37;3E&#37;3Cscript&#37;3Ealert&#40;1&#41;&#37;3C&#47;script&#37;3E>x</a>
+unquoted-url 27: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 28: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 29: safe <a href=expression&#40;alert&#40;1&#41;&#41;>x</a>
+unquoted-url 30: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 31: safe <a href=url&#40;&#39;&#47;&#47;evil.example&#47;x&#39;&#41;>x</a>
+unquoted-url 32: safe <a href=red&#37;20&#33;important>x</a>
+unquoted-url 33: safe <a href=&#37;5C3c&#37;20script&#37;5C3e>x</a>
+unquoted-url 34: safe <a href=&#37;5C75&#37;20rl&#40;x&#41;>x</a>
+unquoted-url 35: safe <a href=&#37;22&#59;&#37;7D&#37;3C&#47;style&#37;3E&#37;3Cscript&#37;3Ealert&#40;1&#41;&#37;3C&#47;script&#37;3E>x</a>
+unquoted-url 36: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 37: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 38: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 39: safe <a href=&#47;&#42;&#42;&#47;red>x</a>
+unquoted-url 40: safe <a href=a--b>x</a>
+unquoted-url 41: safe <a href=&#64;import&#37;20&#39;&#47;&#47;evil.example&#47;a.css&#39;>x</a>
+unquoted-url 42: safe <a href=x&#37;20onmouseover&#61;alert&#40;1&#41;>x</a>
+unquoted-url 43: safe <a href=x&#47;onmouseover&#61;alert&#40;1&#41;>x</a>
+unquoted-url 44: safe <a href=x&#37;3E&#37;3Cscript&#37;3Ealert&#40;1&#41;&#37;3C&#47;script&#37;3E>x</a>
+unquoted-url 45: safe <a href=&#37;22x&#37;22&#37;20onload&#61;&#37;22alert&#40;1&#41;>x</a>
+unquoted-url 46: safe <a href=&#37;60x&#37;60&#37;20onload&#61;alert&#40;1&#41;>x</a>
+unquoted-url 47: safe <a href=x&#61;y>x</a>
+unquoted-url 48: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 49: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 50: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 51: safe <a href=https&#58;&#47;&#47;example.com&#47;a&#63;b&#61;1&#38;c&#61;2&#35;d&#37;20e>x</a>
+unquoted-url 52: safe <a href=red>x</a>
+unquoted-url 53: safe <a href=&#35;ff8800>x</a>
+unquoted-url 54: safe <a href=12.5&#37;>x</a>
+unquoted-url 55: safe <a href=Fira&#37;20Sans&#44;&#37;20sans-serif>x</a>
+unquoted-url 56: safe <a href=plain&#37;20text&#37;20123>x</a>
+unquoted-url 57: safe <a href=&#37;C3&#37;BCn&#37;C3&#37;AFc&#37;C3&#37;B6d&#37;C3&#37;A9&#37;20&#37;E6&#37;97&#37;A5&#37;E6&#37;9C&#37;AC&#37;E8&#37;AA&#37;9E>x</a>
+unquoted-url 58: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 59: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 60: safe <a href=a&#37;E2&#37;80&#37;A8alert&#40;1&#41;>x</a>
+unquoted-url 61: safe <a href=a&#37;E2&#37;80&#37;A9alert&#40;1&#41;>x</a>
+unquoted-url 62: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 63: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 64: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 65: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 66: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 67: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 68: safe <a href=&#35;unsafe-url>x</a>
+unquoted-url 69: safe <a href="">x</a>
+unquoted-url 70: safe <a href="">x</a>
+comment 1: safe <!-- &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; -->
+comment 2: safe <!-- &lt;/SCRIPT &gt;&lt;img src=x onerror=alert(1)&gt; -->
+comment 3: safe <!-- &#34;;alert(1);// -->
+comment 4: safe <!-- &#39;;alert(1);// -->
+comment 5: safe <!-- \&#34;;alert(1);// -->
+comment 6: safe <!-- \&#39;;alert(1);// -->
+comment 7: safe <!-- \ -->
+comment 8: safe <!-- \\ -->
+comment 9: safe <!-- &#34;;alert(1)// -->
+comment 10: safe <!-- \x22;alert(1)// -->
+comment 11: safe <!-- &lt;!&#45;&#45;&lt;script&gt; -->
+comment 12: safe <!-- &#45;&#45;&gt;&lt;script&gt;alert(1)&lt;/script&gt; -->
+comment 13: safe <!-- &#45;&#45;!&gt;&lt;img src=x onerror=alert(1)&gt; -->
+comment 14: safe <!-- ]]&gt;&lt;script&gt;alert(1)&lt;/script&gt; -->
+comment 15: safe <!-- &#96;;alert(1);&#96; -->
+comment 16: safe <!-- ${alert(1)} -->
+comment 17: safe <!-- {{constructor.constructor(&#39;alert(1)&#39;)()}} -->
+comment 18: safe <!-- */alert(1)/* -->
+comment 19: safe <!-- /&#34;&#45;alert(1)&#45;&#34;/ -->
+comment 20: safe <!-- &amp;quot;;alert(1)// -->
+comment 21: safe <!-- &amp;#34;;alert(1)// -->
+comment 22: safe <!-- &amp;apos;);alert(1)// -->
+comment 23: safe <!-- &#39;);alert(1)// -->
+comment 24: safe <!-- &#34;);alert(1)// -->
+comment 25: safe <!-- __proto__ -->
+comment 26: safe <!-- &lt;/style&gt;&lt;script&gt;alert(1)&lt;/script&gt; -->
+comment 27: safe <!-- red;background:url(javascript:alert(1)) -->
+comment 28: safe <!-- red}body{display:none -->
+comment 29: safe <!-- expression(alert(1)) -->
+comment 30: safe <!-- url(https://evil.example/x) -->
+comment 31: safe <!-- url(&#39;//evil.example/x&#39;) -->
+comment 32: safe <!-- red !important -->
+comment 33: safe <!-- \3c script\3e  -->
+comment 34: safe <!-- \75 rl(x) -->
+comment 35: safe <!-- &#34;;}&lt;/style&gt;&lt;script&gt;alert(1)&lt;/script&gt; -->
+comment 36: safe <!-- &#39;;background:url(//evil.example) -->
+comment 37: safe <!-- &#45;moz&#45;binding:url(//evil.example/x.xml#a) -->
+comment 38: safe <!-- x:expression(alert(1)) -->
+comment 39: safe <!-- /**/red -->
+comment 40: safe <!-- a&#45;&#45;b -->
+comment 41: safe <!-- @import &#39;//evil.example/a.css&#39; -->
+comment 42: safe <!-- x onmouseover=alert(1) -->
+comment 43: safe <!-- x/onmouseover=alert(1) -->
+comment 44: safe <!-- x&gt;&lt;script&gt;alert(1)&lt;/script&gt; -->
+comment 45: safe <!-- &#34;x&#34; onload=&#34;alert(1) -->
+comment 46: safe <!-- &#96;x&#96; onload=alert(1) -->
+comment 47: safe <!-- x=y -->
+comment 48: safe <!-- javascript:alert(1) -->
+comment 49: safe <!--  javascript:alert(1) -->
+comment 50: safe <!-- data:text/html,&lt;script&gt;alert(1)&lt;/script&gt; -->
+comment 51: safe <!-- https://example.com/a?b=1&amp;c=2#d e -->
+comment 52: safe <!-- red -->
+comment 53: safe <!-- #ff8800 -->
+comment 54: safe <!-- 12.5% -->
+comment 55: safe <!-- Fira Sans, sans&#45;serif -->
+comment 56: safe <!-- plain text 123 -->
+comment 57: safe <!-- ünïcödé 日本語 -->
+comment 58: safe <!-- line one
+alert(1) -->
+comment 59: safe <!-- line onealert(1) -->
+comment 60: safe <!-- a alert(1) -->
+comment 61: safe <!-- a alert(1) -->
+comment 62: safe <!-- x	onload=alert(1) -->
+comment 63: safe <!-- xonload=alert(1) -->
+comment 64: safe <!-- x
+onload=alert(1) -->
+comment 65: safe <!-- &#34;
+}&lt;/style&gt; -->
+comment 66: safe <!-- java	script:alert(1) -->
+comment 67: safe <!-- javascript:alert(1) -->
+comment 68: safe <!-- abc -->
+comment 69: safe <!--   -->
+comment 70: safe <!--  -->
+unquoted-part 1: safe <p class=c-&#60;&#47;script&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted-part 2: safe <p class=c-&#60;&#47;SCRIPT&#32;&#62;&#60;img&#32;src&#61;x&#32;onerror&#61;alert&#40;1&#41;&#62;>x</p>
+unquoted-part 3: safe <p class=c-&#34;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</p>
+unquoted-part 4: safe <p class=c-&#39;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</p>
+unquoted-part 5: safe <p class=c-&#92;&#34;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</p>
+unquoted-part 6: safe <p class=c-&#92;&#39;&#59;alert&#40;1&#41;&#59;&#47;&#47;>x</p>
+unquoted-part 7: safe <p class=c-&#92;>x</p>
+unquoted-part 8: safe <p class=c-&#92;&#92;>x</p>
+unquoted-part 9: safe <p class=c-&#34;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted-part 10: safe <p class=c-&#92;x22&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted-part 11: safe <p class=c-&#60;&#33;--&#60;script&#62;>x</p>
+unquoted-part 12: safe <p class=c---&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted-part 13: safe <p class=c---&#33;&#62;&#60;img&#32;src&#61;x&#32;onerror&#61;alert&#40;1&#41;&#62;>x</p>
+unquoted-part 14: safe <p class=c-&#93;&#93;&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted-part 15: safe <p class=c-&#96;&#59;alert&#40;1&#41;&#59;&#96;>x</p>
+unquoted-part 16: safe <p class=c-&#36;&#123;alert&#40;1&#41;&#125;>x</p>
+unquoted-part 17: safe <p class=c-&#123;&#123;constructor.constructor&#40;&#39;alert&#40;1&#41;&#39;&#41;&#40;&#41;&#125;&#125;>x</p>
+unquoted-part 18: safe <p class=c-&#42;&#47;alert&#40;1&#41;&#47;&#42;>x</p>
+unquoted-part 19: safe <p class=c-&#47;&#34;-alert&#40;1&#41;-&#34;&#47;>x</p>
+unquoted-part 20: safe <p class=c-&#38;quot&#59;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted-part 21: safe <p class=c-&#38;&#35;34&#59;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted-part 22: safe <p class=c-&#38;apos&#59;&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted-part 23: safe <p class=c-&#39;&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted-part 24: safe <p class=c-&#34;&#41;&#59;alert&#40;1&#41;&#47;&#47;>x</p>
+unquoted-part 25: safe <p class=c-__proto__>x</p>
+unquoted-part 26: safe <p class=c-&#60;&#47;style&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted-part 27: safe <p class=c-red&#59;background&#58;url&#40;javascript&#58;alert&#40;1&#41;&#41;>x</p>
+unquoted-part 28: safe <p class=c-red&#125;body&#123;display&#58;none>x</p>
+unquoted-part 29: safe <p class=c-expression&#40;alert&#40;1&#41;&#41;>x</p>
+unquoted-part 30: safe <p class=c-url&#40;https&#58;&#47;&#47;evil.example&#47;x&#41;>x</p>
+unquoted-part 31: safe <p class=c-url&#40;&#39;&#47;&#47;evil.example&#47;x&#39;&#41;>x</p>
+unquoted-part 32: safe <p class=c-red&#32;&#33;important>x</p>
+unquoted-part 33: safe <p class=c-&#92;3c&#32;script&#92;3e&#32;>x</p>
+unquoted-part 34: safe <p class=c-&#92;75&#32;rl&#40;x&#41;>x</p>
+unquoted-part 35: safe <p class=c-&#34;&#59;&#125;&#60;&#47;style&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted-part 36: safe <p class=c-&#39;&#59;background&#58;url&#40;&#47;&#47;evil.example&#41;>x</p>
+unquoted-part 37: safe <p class=c--moz-binding&#58;url&#40;&#47;&#47;evil.example&#47;x.xml&#35;a&#41;>x</p>
+unquoted-part 38: safe <p class=c-x&#58;expression&#40;alert&#40;1&#41;&#41;>x</p>
+unquoted-part 39: safe <p class=c-&#47;&#42;&#42;&#47;red>x</p>
+unquoted-part 40: safe <p class=c-a--b>x</p>
+unquoted-part 41: safe <p class=c-&#64;import&#32;&#39;&#47;&#47;evil.example&#47;a.css&#39;>x</p>
+unquoted-part 42: safe <p class=c-x&#32;onmouseover&#61;alert&#40;1&#41;>x</p>
+unquoted-part 43: safe <p class=c-x&#47;onmouseover&#61;alert&#40;1&#41;>x</p>
+unquoted-part 44: safe <p class=c-x&#62;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted-part 45: safe <p class=c-&#34;x&#34;&#32;onload&#61;&#34;alert&#40;1&#41;>x</p>
+unquoted-part 46: safe <p class=c-&#96;x&#96;&#32;onload&#61;alert&#40;1&#41;>x</p>
+unquoted-part 47: safe <p class=c-x&#61;y>x</p>
+unquoted-part 48: safe <p class=c-javascript&#58;alert&#40;1&#41;>x</p>
+unquoted-part 49: safe <p class=c-&#32;javascript&#58;alert&#40;1&#41;>x</p>
+unquoted-part 50: safe <p class=c-data&#58;text&#47;html&#44;&#60;script&#62;alert&#40;1&#41;&#60;&#47;script&#62;>x</p>
+unquoted-part 51: safe <p class=c-https&#58;&#47;&#47;example.com&#47;a&#63;b&#61;1&#38;c&#61;2&#35;d&#32;e>x</p>
+unquoted-part 52: safe <p class=c-red>x</p>
+unquoted-part 53: safe <p class=c-&#35;ff8800>x</p>
+unquoted-part 54: safe <p class=c-12.5&#37;>x</p>
+unquoted-part 55: safe <p class=c-Fira&#32;Sans&#44;&#32;sans-serif>x</p>
+unquoted-part 56: safe <p class=c-plain&#32;text&#32;123>x</p>
+unquoted-part 57: safe <p class=c-ünïcödé&#32;日本語>x</p>
+unquoted-part 58: safe <p class=c-line&#32;one&#10;alert&#40;1&#41;>x</p>
+unquoted-part 59: safe <p class=c-line&#32;one&#13;alert&#40;1&#41;>x</p>
+unquoted-part 60: safe <p class=c-a alert&#40;1&#41;>x</p>
+unquoted-part 61: safe <p class=c-a alert&#40;1&#41;>x</p>
+unquoted-part 62: safe <p class=c-x&#9;onload&#61;alert&#40;1&#41;>x</p>
+unquoted-part 63: safe <p class=c-x&#12;onload&#61;alert&#40;1&#41;>x</p>
+unquoted-part 64: safe <p class=c-x&#10;onload&#61;alert&#40;1&#41;>x</p>
+unquoted-part 65: safe <p class=c-&#34;&#10;&#125;&#60;&#47;style&#62;>x</p>
+unquoted-part 66: safe <p class=c-java&#9;script&#58;alert&#40;1&#41;>x</p>
+unquoted-part 67: safe <p class=c-&#1;javascript&#58;alert&#40;1&#41;>x</p>
+unquoted-part 68: safe <p class=c-a&#127;b&#27;c>x</p>
+unquoted-part 69: safe <p class=c-&#32;>x</p>
+unquoted-part 70: safe <p class=c->x</p>
+1610 cases, 0 unsafe
+character sweep: 8382 cases, 0 unsafe

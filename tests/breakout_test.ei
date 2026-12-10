@@ -1,0 +1,460 @@
+// Break-out attempts against the places added in 0.10.1. Every payload is written through
+// every place, and the part of the output that came from the payload is checked by code
+// written apart from the library's escapers, against what the place allows:
+//
+//   script string     only letters, digits, space, `_ - . ,`, `\uXXXX` and characters outside
+//                     ASCII other than U+2028 and U+2029; unescaping gives the payload back.
+//                     Proves: no quote or backslash of its own (the string cannot end), no
+//                     line end (no unterminated string), no `<` `>` `/` (no `</script>`, no
+//                     `<!--`, no `-->`), no backquote, `$` or brace.
+//   script value      a quote, the same as above, a quote.
+//                     Proves: in code the payload is one string literal.
+//   JSON data block   the same two.
+//   event handler     the same two after the attribute's own escaping is undone, and before
+//                     that no `"`, `'`, `<`, `>` or backquote.
+//                     Proves: the payload ends neither the attribute nor the string in it.
+//   CSS string        only letters, digits, space, `\hex ` escapes and characters outside
+//                     ASCII; unescaping gives the payload back.
+//                     Proves: no quote, backslash of its own or line end (the string cannot
+//                     end), no `<` (no `</style>`).
+//   CSS value         the payload itself if it holds only letters, digits, space,
+//                     `# % . , - + _` and characters outside ASCII, and no `--`; else `unsafe-css`.
+//                     Proves: no `;` `}` `{` (the declaration cannot end), no `(` `)` (no
+//                     `url()`, no `expression()`), no quote, `/`, `\`, `:`, `<`, `@`.
+//   unquoted value    not empty; no white space, quote, `<`, `>`, `=` or backquote; undoing the
+//                     character references gives the payload back (`""` for an empty one).
+//                     Proves: the payload cannot end the value, add an attribute or end the tag.
+//   unquoted URL      the same, and what a browser reads is relative or http, https, mailto, tel.
+//   comment           no `-`, `<` or `>`. Proves: no `-->`, no `--!>`.
+//
+// Besides, for the places inside <script> and <style>: the output holds the element's end tag
+// once, and no `<!--`. Each line is: place, payload number, `safe` or `UNSAFE`, the output.
+// The .out file is the golden output; a line that says UNSAFE is a bug.
+
+import template
+
+@[derive(TemplateData)]
+type D = { v: String }
+
+const K_JS_STR: u8 = 1
+const K_JS_VAL: u8 = 2
+const K_CSS_STR: u8 = 3
+const K_CSS_VAL: u8 = 4
+const K_UNQ: u8 = 5
+const K_UNQ_URL: u8 = 6
+const K_COMMENT: u8 = 7
+
+type Place = { name: str, t: template.Template, before: str, after: str, kind: u8, in_attr: bool }
+
+fn place(name: str, kind: u8, in_attr: bool, before: str, after: str) -> Place {
+    let mut src = String.from(before)
+    src.push_str("{{{{ v }}}}")
+    src.push_str(after)
+    Place(name, template.parse(src).unwrap(), before, after, kind, in_attr)
+}
+
+fn has_any(s: List[u8], set: str) -> bool {
+    for x in s {
+        for j in 0..set.len() {
+            if x == set.byte(j) { return true }
+        }
+    }
+    false
+}
+
+fn count(s: String, needle: str) -> usize {
+    let n = needle.len()
+    let mut c: usize = 0
+    if s.len() < n { return 0 }
+    for i in 0..s.len() - n + 1 {
+        let mut ok = true
+        for j in 0..n {
+            let a = s.byte(i + j)
+            let low = if a >= 65 && a <= 90 { a + 32 } else { a }
+            if low != needle.byte(j) { ok = false }
+        }
+        if ok { c += 1 }
+    }
+    c
+}
+
+fn alnum(b: u8) -> bool { (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) }
+
+fn hex_val(b: u8) -> i32 {
+    if b >= 48 && b <= 57 { return (b - 48) as i32 }
+    if b >= 97 && b <= 102 { return (b - 87) as i32 }
+    if b >= 65 && b <= 70 { return (b - 55) as i32 }
+    -1
+}
+
+fn push_cp(inout out: List[u8], cp: u32) {
+    if cp < 128 {
+        out.push(cp as u8)
+    } else if cp < 2048 {
+        out.push((192 + (cp >> 6)) as u8)
+        out.push((128 + (cp & 63)) as u8)
+    } else {
+        out.push((224 + (cp >> 12)) as u8)
+        out.push((128 + ((cp >> 6) & 63)) as u8)
+        out.push((128 + (cp & 63)) as u8)
+    }
+}
+
+/// The character references the library writes in attribute values, turned back.
+fn html_decode(s: List[u8]) -> List[u8] {
+    let mut out: List[u8] = List.new()
+    let mut i: usize = 0
+    while i < s.len() {
+        if s[i] == 38 {
+            let names = ["&amp;", "&lt;", "&gt;"]
+            let chars: [u8; 3] = [38, 60, 62]
+            let mut hit = false
+            let three: usize = 3
+            for k in 0..three {
+                let r = names[k].bytes()
+                if !hit && i + r.len() <= s.len() && s.slice(i, i + r.len()) == r {
+                    out.push(chars[k])
+                    i += r.len()
+                    hit = true
+                }
+            }
+            if !hit && i + 2 < s.len() && s[i + 1] == 35 {
+                let mut j = i + 2
+                let mut v: u32 = 0
+                while j < s.len() && s[j] >= 48 && s[j] <= 57 {
+                    v = v * 10 + (s[j] - 48) as u32
+                    j += 1
+                }
+                if j < s.len() && s[j] == 59 && j > i + 2 {
+                    push_cp(inout out, v)
+                    i = j + 1
+                    hit = true
+                }
+            }
+            if !hit {
+                out.push(38)
+                i += 1
+            }
+        } else {
+            out.push(s[i])
+            i += 1
+        }
+    }
+    out
+}
+
+/// The content of a script string as the library may write it, unescaped; None if it holds
+/// anything else.
+fn js_unescape(s: List[u8]) -> Option[List[u8]] {
+    let mut out: List[u8] = List.new()
+    let mut i: usize = 0
+    while i < s.len() {
+        let b = s[i]
+        if b == 92 {
+            if i + 5 >= s.len() || s[i + 1] != 117 { return None }
+            let mut v: u32 = 0
+            let two: usize = 2
+            for k in two..6 {
+                let h = hex_val(s[i + k])
+                if h < 0 { return None }
+                v = v * 16 + h as u32
+            }
+            push_cp(inout out, v)
+            i += 6
+        } else if alnum(b) || b == 32 || b == 95 || b == 45 || b == 46 || b == 44 {
+            out.push(b)
+            i += 1
+        } else if b >= 128 {
+            if b == 226 && i + 2 < s.len() && s[i + 1] == 128 && (s[i + 2] == 168 || s[i + 2] == 169) { return None }
+            out.push(b)
+            i += 1
+        } else {
+            return None
+        }
+    }
+    Some(out)
+}
+
+/// The same for the content of a CSS string.
+fn css_unescape(s: List[u8]) -> Option[List[u8]] {
+    let mut out: List[u8] = List.new()
+    let mut i: usize = 0
+    while i < s.len() {
+        let b = s[i]
+        if b == 92 {
+            let mut j = i + 1
+            let mut v: u32 = 0
+            while j < s.len() && hex_val(s[j]) >= 0 && j < i + 7 {
+                v = v * 16 + hex_val(s[j]) as u32
+                j += 1
+            }
+            if j == i + 1 || j >= s.len() || s[j] != 32 { return None }
+            push_cp(inout out, v)
+            i = j + 1
+        } else if alnum(b) || b == 32 || b >= 128 {
+            out.push(b)
+            i += 1
+        } else {
+            return None
+        }
+    }
+    Some(out)
+}
+
+fn css_plain(s: List[u8]) -> bool {
+    for i in 0..s.len() {
+        let b = s[i]
+        if b < 32 || b == 127 { return false }
+        if has_any(List[b], r#""'()/;@[\]`{}<>:=*!&$^|~?"#) { return false }
+        if b == 45 && i > 0 && s[i - 1] == 45 { return false }
+    }
+    true
+}
+
+fn lower(b: u8) -> u8 { if b >= 65 && b <= 90 { b + 32 } else { b } }
+
+fn browser_url_ok(d: List[u8]) -> bool {
+    let mut u: List[u8] = List.new()
+    let mut started = false
+    for b in d {
+        if !started && b <= 32 { continue }
+        started = true
+        if b == 9 || b == 10 || b == 13 { continue }
+        u.push(lower(b))
+    }
+    let mut scheme: List[u8] = List.new()
+    for b in u {
+        if b == 58 {
+            return scheme == "http".bytes() || scheme == "https".bytes() || scheme == "mailto".bytes() || scheme == "tel".bytes()
+        }
+        let schemey = (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 43 || b == 45 || b == 46
+        if !schemey { return true }
+        scheme.push(b)
+    }
+    true
+}
+
+fn verdict(p: Place, payload: List[u8], raw: List[u8]) -> bool {
+    let mut mid = raw.copy()
+    if p.in_attr {
+        if has_any(raw, "\"'<>`") { return false }
+        mid = html_decode(raw)
+    }
+    let k = p.kind
+    if k == K_JS_STR {
+        return match js_unescape(mid) {
+            Some(back) => back == payload
+            None => false
+        }
+    }
+    if k == K_JS_VAL {
+        if mid.len() < 2 || mid[0] != 34 || mid[mid.len() - 1] != 34 { return false }
+        return match js_unescape(mid.slice(1, mid.len() - 1)) {
+            Some(back) => back == payload
+            None => false
+        }
+    }
+    if k == K_CSS_STR {
+        return match css_unescape(mid) {
+            Some(back) => back == payload
+            None => false
+        }
+    }
+    if k == K_CSS_VAL {
+        if css_plain(payload) { return mid == payload }
+        return mid == "unsafe-css".bytes()
+    }
+    if k == K_UNQ || k == K_UNQ_URL {
+        // an empty value is written as two quotes, so that the next attribute is not taken as the value
+        if raw == "\"\"".bytes() { return k == K_UNQ_URL || payload.len() == 0 }
+        if raw.len() == 0 || has_any(raw, " \t\n\r\u{c}\"'<>=`") { return false }
+        if k == K_UNQ { return html_decode(raw) == payload }
+        return browser_url_ok(html_decode(raw))
+    }
+    if k == K_COMMENT { return !has_any(raw, "-<>") }
+    false
+}
+
+fn run(p: Place, n: usize, payload: String, inout bad: usize) uses io {
+    let out = match p.t.render(D(payload)) {
+        Ok(s) => s
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{p.name} {n}: ERROR {m}")
+            bad += 1
+            return
+        }
+    }
+    let b = p.before.len()
+    let a = p.after.len()
+    let mut ok = out.len() >= a + b && out.slice(0, b) == String.from(p.before) && out.slice(out.len() - a, out.len()) == String.from(p.after)
+    if ok { ok = verdict(p, payload.bytes(), out.slice(b, out.len() - a).bytes()) }
+    // the template's own end tag, and nothing else that ends or re-reads the element
+    if p.kind <= K_CSS_VAL && !p.in_attr {
+        if count(out, "</script") + count(out, "</style") != 1 || count(out, "<!--") != 0 { ok = false }
+    }
+    if !ok { bad += 1 }
+    let verdict = if ok { "safe" } else { "UNSAFE" }
+    print("{p.name} {n}: {verdict} {out}")
+}
+
+fn main() uses io {
+    let mut payloads: List[String] = List.new()
+    let raw = [
+        // leaving a script string, the script element, a comment
+        r#"</script><script>alert(1)</script>"#,
+        r#"</SCRIPT ><img src=x onerror=alert(1)>"#,
+        r#"";alert(1);//"#,
+        r#"';alert(1);//"#,
+        r#"\";alert(1);//"#,
+        r#"\';alert(1);//"#,
+        r#"\"#,
+        r#"\\"#,
+        r#"";alert(1)//"#,
+        r#"\x22;alert(1)//"#,
+        r#"<!--<script>"#,
+        r#"--><script>alert(1)</script>"#,
+        r#"--!><img src=x onerror=alert(1)>"#,
+        r#"]]><script>alert(1)</script>"#,
+        r#"`;alert(1);`"#,
+        r#"${alert(1)}"#,
+        r#"{{constructor.constructor('alert(1)')()}}"#,
+        r#"*/alert(1)/*"#,
+        r#"/"-alert(1)-"/"#,
+        r#"&quot;;alert(1)//"#,
+        r#"&#34;;alert(1)//"#,
+        r#"&apos;);alert(1)//"#,
+        r#"');alert(1)//"#,
+        r#"");alert(1)//"#,
+        r#"__proto__"#,
+        // leaving a declaration, a CSS string, the style element
+        r#"</style><script>alert(1)</script>"#,
+        r#"red;background:url(javascript:alert(1))"#,
+        r#"red}body{display:none"#,
+        r#"expression(alert(1))"#,
+        r#"url(https://evil.example/x)"#,
+        r#"url('//evil.example/x')"#,
+        r#"red !important"#,
+        r#"\3c script\3e "#,
+        r#"\75 rl(x)"#,
+        r#"";}</style><script>alert(1)</script>"#,
+        r#"';background:url(//evil.example)"#,
+        r#"-moz-binding:url(//evil.example/x.xml#a)"#,
+        r#"x:expression(alert(1))"#,
+        r#"/**/red"#,
+        r#"a--b"#,
+        r#"@import '//evil.example/a.css'"#,
+        // leaving an unquoted value
+        r#"x onmouseover=alert(1)"#,
+        r#"x/onmouseover=alert(1)"#,
+        r#"x><script>alert(1)</script>"#,
+        r#""x" onload="alert(1)"#,
+        r#"`x` onload=alert(1)"#,
+        r#"x=y"#,
+        r#"javascript:alert(1)"#,
+        r#" javascript:alert(1)"#,
+        r#"data:text/html,<script>alert(1)</script>"#,
+        r#"https://example.com/a?b=1&c=2#d e"#,
+        // nothing special
+        r#"red"#,
+        r#"#ff8800"#,
+        r#"12.5%"#,
+        r#"Fira Sans, sans-serif"#,
+        r#"plain text 123"#,
+        r#"ünïcödé 日本語"#,
+    ]
+    for r in raw { payloads.push(String.from(r)) }
+    payloads.push(String.from("line one\nalert(1)"))
+    payloads.push(String.from("line one\ralert(1)"))
+    payloads.push(String.from("a\u{2028}alert(1)"))
+    payloads.push(String.from("a\u{2029}alert(1)"))
+    payloads.push(String.from("x\tonload=alert(1)"))
+    payloads.push(String.from("x\u{c}onload=alert(1)"))
+    payloads.push(String.from("x\nonload=alert(1)"))
+    payloads.push(String.from("\"\n}}</style>"))
+    payloads.push(String.from("java\tscript:alert(1)"))
+    payloads.push(String.from("\u{1}javascript:alert(1)"))
+    payloads.push(String.from("a\u{7f}b\u{1b}c"))
+    payloads.push(String.from(" "))
+    payloads.push(String.from(""))
+
+    let places = [
+        place("script-dq", K_JS_STR, false, "<script>var a = \"", "\";</script>"),
+        place("script-sq", K_JS_STR, false, "<script>var a = '", "';</script>"),
+        place("script-value", K_JS_VAL, false, "<script>var a = ", ";</script>"),
+        place("script-call", K_JS_VAL, false, "<script>go(1, ", ");</script>"),
+        place("module-dq", K_JS_STR, false, "<script type=\"module\">const a = \"", "\";</script>"),
+        place("json-string", K_JS_STR, false, "<script type=\"application/json\">{{\"a\": \"", "\"}}</script>"),
+        place("json-value", K_JS_VAL, false, "<script type=\"application/json\">{{\"a\": ", "}}</script>"),
+        place("onclick-sq", K_JS_STR, true, "<a onclick=\"go('", "')\">x</a>"),
+        place("onclick-dq", K_JS_STR, true, "<a onclick='go(\"", "\")'>x</a>"),
+        place("onclick-value", K_JS_VAL, true, "<a onclick=\"go(", ")\">x</a>"),
+        place("style-value", K_CSS_VAL, false, "<style>p {{ color: ", " }}</style>"),
+        place("style-part", K_CSS_VAL, false, "<style>p {{ margin: 0 ", "px 0 }}</style>"),
+        place("style-calc", K_CSS_VAL, false, "<style>p {{ width: calc(1px + ", ") }}</style>"),
+        place("style-dq", K_CSS_STR, false, "<style>p::before {{ content: \"", "\" }}</style>"),
+        place("style-sq", K_CSS_STR, false, "<style>p {{ font-family: '", "', serif }}</style>"),
+        place("attr-style-value", K_CSS_VAL, true, "<p style=\"color: ", "\">x</p>"),
+        place("attr-style-sq", K_CSS_STR, true, "<p style=\"font-family: '", "'\">x</p>"),
+        place("attr-style-dq", K_CSS_STR, true, "<p style='content: \"", "\"'>x</p>"),
+        place("unquoted", K_UNQ, false, "<p title=", ">x</p>"),
+        place("unquoted-then-attr", K_UNQ, false, "<input value=", " name=q>"),
+        place("unquoted-url", K_UNQ_URL, false, "<a href=", ">x</a>"),
+        place("comment", K_COMMENT, false, "<!-- ", " -->"),
+    ]
+    let mut bad: usize = 0
+    let mut total: usize = 0
+    for p in places {
+        for i in 0..payloads.len() {
+            run(p, i + 1, payloads[i].copy(), inout bad)
+            total += 1
+        }
+    }
+    // an unquoted value after other text may be empty, so it is checked on its own
+    let part = place("unquoted-part", K_UNQ, false, "<p class=c-", ">x</p>")
+    for i in 0..payloads.len() {
+        let out = part.t.render(D(payloads[i].copy())).unwrap()
+        let mid = out.slice(11, out.len() - 6).bytes()
+        let ok = !has_any(mid, " \t\n\r\u{c}\"'<>=`") && html_decode(mid) == payloads[i].bytes()
+        if !ok { bad += 1 }
+        let verdict = if ok { "safe" } else { "UNSAFE" }
+        print("unquoted-part {i + 1}: {verdict} {out}")
+        total += 1
+    }
+    print("{total} cases, {bad} unsafe")
+
+    // every ASCII character but NUL, alone, between two letters and doubled, through every
+    // place: the same checks, printed only when one fails. This is what shows that a place
+    // treats each character on its own account (a `;` alone, a `}}` alone), not only the
+    // payloads above, where one refused character hides the others.
+    let mut swept: usize = 0
+    let mut sweep_bad: usize = 0
+    for c in 1..128 {
+        let mut one = String.from("")
+        one.push_byte(c as u8)
+        let mut mid = String.from("a")
+        mid.push_byte(c as u8)
+        mid.push_str("b")
+        let mut two = String.from("")
+        two.push_byte(c as u8)
+        two.push_byte(c as u8)
+        for payload in [one, mid, two] {
+            for p in places {
+                swept += 1
+                let out = match p.t.render(D(payload.copy())) {
+                    Ok(s) => s
+                    Err(_) => String.from("")
+                }
+                let b = p.before.len()
+                let a = p.after.len()
+                let mut ok = out.len() >= a + b && out.slice(0, b) == String.from(p.before) && out.slice(out.len() - a, out.len()) == String.from(p.after)
+                if ok { ok = verdict(p, payload.bytes(), out.slice(b, out.len() - a).bytes()) }
+                if !ok {
+                    sweep_bad += 1
+                    print("{p.name} byte {c}: UNSAFE {out}")
+                }
+            }
+        }
+    }
+    print("character sweep: {swept} cases, {sweep_bad} unsafe")
+}

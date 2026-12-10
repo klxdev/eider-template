@@ -2,8 +2,8 @@
 
 HTML templates for [Eider](https://github.com/klxdev/eider-lang) whose values are escaped for the place they appear in. Pure Eider; it needs no capability and has no dependencies beyond the toolchain's `core` and `std`.
 
-- **Escaping is decided by the parser, not by the author.** The parser follows the HTML around every `{{ value }}` (which element, which attribute, inside which quotes) and picks the escaping when the template is parsed: element text, a quoted attribute value, a whole URL (scheme allow-list), or one part of a URL.
-- **A value where no escaping is known to be safe is an error of the template**, with its line and column: inside `<script>` and `<style>`, in an unquoted attribute value, in an event-handler or `style` attribute, in a tag or attribute name, in a comment, and the others listed under [What is refused](#what-is-refused).
+- **Escaping is decided by the parser, not by the author.** The parser follows the HTML around every `{{ value }}` (which element, which attribute, inside which quotes) and picks the escaping when the template is parsed: element text, a quoted or unquoted attribute value, a whole URL (scheme allow-list), one part of a URL, a string or a whole value in a `<script>` or an event handler, a declaration's value or a string in a `<style>` or a `style` attribute, a comment.
+- **A value where no escaping is known to be safe is an error of the template**, with its line and column: in a tag or attribute name, in a template literal or after a regular expression in a script, in a CSS selector or `url(..)`, and the others listed under [What is refused](#what-is-refused).
 - **Checked before any data exists.** A template is parsed and checked as a whole, and `check[T]` compares it with the type of its data: a name the type does not have, a loop over something that is not a list. Both can run while the program is compiled (`comptime`), where an error stops the build.
 - **One way around escaping, and it is in the data's type:** a value of type `template.TrustedHtml`, made by `template.trusted_html(..)`. Search a code base for `trusted` (any case) to find every use.
 
@@ -72,13 +72,13 @@ The same value is written four ways: as text (`&lt;today&gt;`), in a quoted attr
 With `{{ titel }}` in the file, the build stops:
 
 ```text
-error[E0807]: comptime evaluation of `PAGE` failed: eider: runtime error: 1:5: `titel`: the data has no field `titel` here (template/template.ei:1592)
+error[E0807]: comptime evaluation of `PAGE` failed: eider: runtime error: 1:5: `titel`: the data has no field `titel` here (template/template.ei:2529)
 ```
 
-and with `<a onclick="go('{{ title }}')">`:
+and with `<a href="javascript:find('{{ title }}')">` in its last line:
 
 ```text
-error[E0807]: comptime evaluation of `PAGE` failed: eider: runtime error: 1:17: a value cannot go in the attribute `onclick`: an event-handler attribute runs its value as script (template/template.ei:1394)
+error[E0807]: comptime evaluation of `PAGE` failed: eider: runtime error: 10:27: a value cannot follow this text in the URL attribute `href`: its scheme is not http, https, mailto or tel, or it has a space, a control character or a character reference before the scheme is settled (template/template.ei:2289)
 ```
 
 ## Compile time or run time
@@ -103,11 +103,19 @@ Each use of a `comptime` constant builds a new copy of the parsed template (as f
 | `{% include "name" with item %}` | The same, given `item` as its data. A template may include itself (a tree); 64 levels at most. |
 | `{% extends "layout" %}` | First in a template: this template only replaces blocks of `layout`. Layouts can extend layouts. |
 | `{% block name %} .. {% end %}` | In a layout: a part that a template extending it may replace; its content is the default. |
+| `{% super %}` | In a block of a template that extends a layout: what the layout has in that block (`{% block title %}{{ title }} - {% super %}{% end %}`). Not inside `{% for %}` or a block within the block. |
+| `{% raw %} .. {% end %}` | The text up to the next `{% end %}` as it is: `{{`, `{%` and `{#` in it are not tags. It is still the template's own HTML, and is followed as such. |
+| `{{ name \| filter }}` | The value changed by a filter, then escaped for where the tag is. `upper`, `lower` (ASCII letters), `trim` (white space at both ends), `length` (of a list, or the characters of a text), `default "text"` (for an absent `Option` or empty text). Several can follow each other. |
+| `{{- .. -}}`, `{%- .. -%}` | A `-` inside the opening leaves out the white space before the tag, one inside the closing the white space after it. |
 | `{# .. #}` | A comment; nothing is written. |
 
 A name is looked up first among the loop items (the innermost loop first), then as a field of the data. A field of an absent `Option` is absent too: it prints nothing.
 
-There are no filters, no expressions, no arithmetic, no function calls and no way to set a variable. Compute in Eider and pass the result.
+The filters are those five. None of them turns escaping off, and `check[T]` knows them: `upper` on a list or on trusted HTML is an error before any data exists. There are no expressions, no arithmetic, no function calls and no way to set a variable. Compute in Eider and pass the result.
+
+`{% super %}` is a tag of its own, not `{{ super }}`: that has always been the field `super` of the data, and still is.
+
+White space that a `-` leaves out is not part of the template: `<input {%- if on %}checked{% end %}>` is the tag `<inputchecked>`, and is refused like one. A comment is not white-space control (`{#- note -#}` is a comment that begins and ends with `-`, as before).
 
 ## Data
 
@@ -138,9 +146,13 @@ pub fn check_named[T: TemplateData](set: Set, name: str) -> Result[(), Error]
 pub fn must_check[T: TemplateData](t: Template) -> Template          // returns `t`; traps on an error
 pub fn must_check_named[T: TemplateData](set: Set, name: str) -> Set // returns `set`; traps on an error
 
-impl Template { fn render[T: TemplateData](self, data: T) -> Result[String, Error] }
+impl Template {
+    fn render[T: TemplateData](self, data: T) -> Result[String, Error]
+    fn render_to[T: TemplateData, W: stream.Writer](self, data: T, inout w: W) -> Result[(), Error] uses W.write
+}
 impl Set {
     fn render[T: TemplateData](self, name: str, data: T) -> Result[String, Error]
+    fn render_to[T: TemplateData, W: stream.Writer](self, name: str, data: T, inout w: W) -> Result[(), Error] uses W.write
     fn names(self) -> List[String]
 }
 
@@ -156,7 +168,16 @@ pub fn url_part(s: String) -> String             // one URL component, percent-e
 pub fn url(s: String) -> Option[String]          // a whole URL; None unless relative or http, https, mailto, tel
 pub fn url_is_safe(s: List[u8]) -> bool
 pub const UNSAFE_URL: str = "#unsafe-url"
+pub fn js_string(s: String) -> String            // the content of a script or JSON string literal
+pub fn css_string(s: String) -> String           // the content of a CSS string
+pub fn css_value(s: String) -> Option[String]    // a CSS value outside a string: itself, or None
+pub fn css_value_is_safe(s: List[u8]) -> bool
+pub const UNSAFE_CSS: str = "unsafe-css"
+pub fn attr_unquoted(s: String) -> String        // an unquoted attribute value (`""` when empty)
+pub fn comment(s: String) -> String              // text inside an HTML comment
 ```
+
+`render_to` writes the page to a `std.stream` writer about 4 KB at a time instead of building one `String`. It does not flush the writer. Unlike `render`, an error (data that does not fit, or the writer's own) can come after part of the page was written, so run `check` first and treat an `Err` as a broken response. It needs the capabilities of the writer's `write` (`io` for the writers of `std.stream`); the package itself still needs no grant.
 
 A set at run time, a layout, trusted HTML and a hand-built value (`tests/readme_runtime_test.ei`):
 
@@ -197,7 +218,7 @@ fn main() uses io {
     show(set.render("article", Article(String.from("Tea & <cake>"), String.from("Ada L/1"), body)))
 
     // A template is refused when a value would land where no escaping is known to be safe.
-    match template.parse(String.from("<p>Hi</p>\n<script>var user = \"{{{{ name }}}}\";</script>")) {
+    match template.parse(String.from("<p>Hi</p>\n<script>var user = `{{{{ name }}}}`;</script>")) {
         Ok(_) => print("parsed")
         Err(e) => print(template.error_text(e))
     }
@@ -215,7 +236,7 @@ fn main() uses io {
 ```text
 article fits Article
 <title>Tea &amp; &lt;cake&gt;</title><main><h1>Tea &amp; &lt;cake&gt;</h1><p class="by">by <a href="/authors/Ada%20L%2F1">Ada L/1</a></p><p>Hello, <em>world</em>.</p></main>
-2:21: a value inside <script> cannot be made safe by this library: put the data in a quoted `data-` attribute and read it from the script, or move the script to a file of its own
+2:21: a value in a template literal (backquotes) of a script cannot be made safe: use a quoted string and `+`
 <b>&lt;Ada&gt;</b>: 3 5
 ```
 
@@ -229,18 +250,40 @@ In Eider source, write a template in a raw string (`r#"..."#`): in an ordinary s
 | A quoted attribute value (`title="{{ x }}"`, `value='{{ x }}'`) | The same. |
 | The start of a URL attribute (`href="{{ x }}"`, `src`, `action`, `formaction`, `poster`, `cite`, `xlink:href` and a few old ones) | The value, if it is relative or its scheme is `http`, `https`, `mailto` or `tel`; else `#unsafe-url`. Leading and trailing spaces and control bytes are removed; a control byte before the scheme is settled, or any other text before the first `:`, makes it unsafe. Bytes outside RFC 3986's reserved and unreserved sets are percent-encoded, then the attribute escaping is applied. |
 | Later in a URL attribute (`href="/users/{{ id }}?tab={{ tab }}"`) | The value percent-encoded as one component: everything but `A-Z a-z 0-9 - . _ ~`. A `/` in the value becomes `%2F`. |
-| A `TrustedHtml` value, in text | The value as it is. In an attribute it is an error (of `check`, or of `render`). |
+| An unquoted attribute value (`title={{ x }}`, `class=item-{{ x }}`) | The value with every ASCII character but letters, digits and `- _ .` as a numeric character reference (`&#32;`), so that it holds no white space, quote, `=`, `<` or `>`. A value that is the whole attribute value and is empty is written `""`; after such a value must come white space or `>`. A whole unquoted URL (`href={{ x }}`) is first checked as in a quoted one. |
+| In a string of a `<script>` (`var a = "{{ x }}"`, `'..'`), also of a `type="module"` and of a JSON data block (`application/json`, `application/ld+json`) | The value with every ASCII character but letters, digits, space and `_ - . ,` as `\uXXXX`, and U+2028 and U+2029 as `\u2028`, `\u2029`: no quote, backslash, line end, `<`, `>`, `&` or `/` of its own, so it ends neither the string nor the `<script>`. |
+| In the code of a `<script>` (`var a = {{ x }};`) | The value as JSON: text as a string literal written as above, numbers, `true`, `false`, `null` (an absent `Option`, a float that is not finite) with a space on each side, a list as an array, a record as an object. So `var page = {{ . }};` hands the whole data to the script. A record with a key `__proto__` is an error of `render` in a script (not in a JSON data block). |
+| In a quoted event-handler attribute (`onclick="go('{{ x }}', {{ n }})"`) | The same two, then the attribute escaping. |
+| In the value of a declaration in a `<style>` or a quoted `style` attribute (`color: {{ c }}`, `width: {{ w }}px`, `rgb({{ r }}, 0, 0)`) | The value itself if it holds only letters, digits, space, `# % . , - + _` and characters outside ASCII, and no `--`; else `unsafe-css`. Such a value cannot end the declaration, call a function, name a URL or start a comment. |
+| In a string there (`content: "{{ x }}"`, `font-family: '{{ x }}'`) | The value with every ASCII character but letters, digits and space as a hexadecimal escape (`\27 `). |
+| In an HTML comment (`<!-- {{ x }} -->`) | As in text, and `-` as `&#45;`. A comment has no character references, so that is what a reader of the source sees; the value cannot end the comment. |
+| A `TrustedHtml` value, in text | The value as it is. Anywhere else it is an error (of `check`, or of `render`). |
 
 Numbers and booleans print as Eider prints them (`12`, `-3`, `0.25`, `true`).
+
+The rules for scripts and styles are the ones Go's `html/template` uses (a value in a script is JSON, in a string it is `\u`-escaped including `<`, `>`, `&` and the line separators; a CSS value is checked against a list of harmless characters and replaced when it fails; an unquoted attribute value has its white space and quotes as character references), made stricter in two ways: fewer characters are left as they are, and where Go guesses (a `/` that is a division or the start of a regular expression) this parser refuses the values that follow.
 
 ## What is refused
 
 A template with a value in one of these places does not parse. The error says which place and why.
 
-- Inside `<script>` and `<style>` (also `<xmp>`, `<iframe>`, `<noembed>`, `<noframes>` content). No template tag at all is read there except `{# #}`. Put data in a quoted `data-` attribute and read it from the script.
-- An unquoted attribute value (`title={{ x }}`), an attribute name, a tag name.
-- Event-handler attributes (every name that starts with `on`), `style`, `srcset`, `imagesrcset`, `srcdoc`, `ping`, `xmlns`, and attributes with a namespace prefix other than `xlink:href`, `xlink:title` and `xml:lang`.
-- HTML comments, `<!DOCTYPE ..>`, `<? .. ?>`.
+- In a `<script>` or an event-handler attribute (every attribute whose name starts with `on`):
+  - in a template literal (backquotes), in a comment, right after a backslash or a `/`;
+  - anywhere after a `/` that starts no comment: it is a division or the start of a regular expression, and telling which needs a parser of the whole language. Set the value in a variable earlier in the script, or in a `<script>` of its own before this one;
+  - anywhere after `${` in a template literal, a string that is not closed on its line, `-->` or `<!--` in code (they start comments in a script), a `#` in code (a hashbang line, private names);
+  - in a `<script>`: right after `<`; after `&` followed by a letter or `#` in code; when its `type` is anything but none, `module`, a JavaScript type without parameters, `application/json` or `application/ld+json` (so `importmap`, `speculationrules` and templates of other engines are refused), or is set by a `{% if %}` or holds a character reference; inside `<svg>` or `<math>`, where a browser reads the content as markup;
+  - in an event handler: after any `&` (the browser decodes character references before it reads the script: write `'` rather than `&#39;`), and when the attribute is not quoted.
+- In a `<style>` or a `style` attribute:
+  - anywhere but in the value of a declaration, after its `:` and inside a block: not in a selector, a property name, an at-rule (`@import`, `@media (..)`), a comment;
+  - in `url(..)`, in any function but `rgb`, `rgba`, `hsl`, `hsla`, `hwb`, `lab`, `lch`, `oklab`, `oklch`, `calc`, `min`, `max`, `clamp`, `minmax`, `repeat`, `cubic-bezier`, `steps`, `translate`, `translateX`, `translateY`, `translateZ`, `translate3d`, `scale`, `scaleX`, `scaleY`, `rotate`, `rotateX`, `rotateY`, `rotateZ`, `skew`, `skewX`, `skewY`, `matrix` and `perspective`, in `[..]`, and in a string inside any function or bracket (there a string can be a URL);
+  - where a value would be part of a function's name (`{{ f }}(1)`), and before a `{` (a value in a nested selector);
+  - in the properties `behavior`, `-ms-behavior`, `-moz-binding`, and in a declaration or selector with a backslash escape outside a string;
+  - anywhere after an unbalanced bracket or brace, a string that is not closed on its line, a quote inside an unquoted `url(`; in a `<style>` with a `type` other than `text/css`, or inside `<svg>` or `<math>`; in a `style` attribute after any `&`, and when the attribute is not quoted.
+- `{% if %}`, `{% for %}`, `{% include %}` and `{% block %}` inside `<script>` and `<style>` (only `{{ }}`, `{% raw %}` and `{# #}` are read there), and every template tag in `<xmp>`, `<iframe>`, `<noembed>` and `<noframes>` content. In an event-handler or `style` attribute they are allowed, but after branches that leave the script or the CSS at different points no value is accepted.
+- In an unquoted attribute value: text or a second value after a value that is the whole attribute value (`title={{ x }}y`: quote it); a URL after other text (`href=/u/{{ x }}`); every attribute that is refused or restricted when quoted (`src` of a script, `content` of `<meta>`, event handlers, `style`).
+- An attribute name, a tag name.
+- `srcset`, `imagesrcset`, `srcdoc`, `ping`, `xmlns`, and attributes with a namespace prefix other than `xlink:href`, `xlink:title` and `xml:lang`.
+- In an HTML comment: right after `<!--`, or after a `-` or `!` (an empty value there would decide where the comment ends). `<!DOCTYPE ..>`, `<? .. ?>`.
 - Every attribute of `<base>`, `<param>`, `<applet>` and the SVG animation elements (`<animate>`, `<set>`, `<animateTransform>`, `<animateMotion>`); every attribute of `<script>` but `src`; every attribute of `<meta>` but `content`, and `content` too when the `<meta>` has `http-equiv`; `rel` and `as` of `<link>`; `sandbox`, `allow` and `csp` of `<iframe>`; `type` of `<object>` and `<embed>`.
 - URLs that load code or a document (`src` of anything but `img`, `audio`, `video`, `source`, `track`, `input` and SVG `image`; `href` of `<link>`; `data`, `codebase`, `manifest`, `classid`, `archive`, `code`): a value cannot start them. The text before the value must be a path on the same site (`/js/{{ name }}.js`, `css/{{ theme }}.css`) or `https://host/`.
 - In a URL attribute: a value after text that does not settle the scheme (`href="java{{ x }}"`), after a scheme that is not allowed (`href="javascript:go({{ x }})"`), after text with a space, a control byte or a character reference before the scheme; two values in a row at the start; text other than `/`, `?` or `#` right after a value at the start (`href="{{ x }}:8080/"`).
@@ -258,22 +301,25 @@ The template's own text is trusted: a literal `<script>`, `onclick="go()"` or `h
 - **An allowed URL can still be hostile.** `http:` and `https:` URLs to any host pass (also `//host/..`), so a value in `href` or `action` can point anywhere: open redirects and links to phishing pages are the application's to prevent. `mailto:` and `tel:` values are not checked further. `data:` URLs are refused everywhere, images included, and so is every scheme but the four; the list cannot be changed in this version.
 - **Attribute values are escaped, not validated.** A value in `id`, `name`, `class`, `target`, `rel` (outside `<link>`), `type` (of `<input>`) or `value` cannot leave its attribute, but what the attribute then does with it is not looked at (DOM clobbering through `id` and `name`, a `class` a script reacts to, `target`).
 - **Scripts that read the page.** A value in a `data-` attribute or in text is inert HTML. A script that takes it and passes it to `eval`, `innerHTML`, `location` or a client-side template engine (text such as `{{constructor...}}` is written unchanged) makes its own injection.
-- **CSS is not handled at all**: no value in `<style>` or `style`.
+- **A script that runs its data.** A value in a `<script>` or an event handler arrives as the same text, as a string or as JSON. What the script then does with it is the script's: `eval`, `setTimeout` with a string, `innerHTML`, `document.write`, `location = ..` and `new Function` make their own injection, and so does a JSON data block that a script reads and then passes to one of these.
+- **Scripts and CSS are followed, not parsed.** The parser reads strings, comments, brackets and blocks the way a tokenizer does; it does not check that the script or the style sheet is valid, and where it cannot follow (see [What is refused](#what-is-refused)) it refuses values rather than guess. A value written as JSON in a place where the script's grammar wants something else (`var x{{ n }}`) is a syntax error of the page, whatever the value.
+- **A CSS value is checked, not understood.** `color: {{ c }}` accepts any text of harmless characters: a colour, but also `transparent`, or `red, blue`. `position: {{ p }}` or `display: {{ d }}` with a value a user chose lets that user restyle the element; that is the template author's choice. Lengths and colours are not validated.
+- **`<svg>` and `<math>` are only seen in the same template.** A `<script>` or `<style>` in a template that is included, or put into a block, inside an `<svg>` of another template is read as an ordinary one. The values written there hold no `<`, `>`, `&` or quote, and the parser refuses values after an `&` that could be a character reference, but keep scripts and styles out of `<svg>`.
 - **The HTML is followed, not validated.** The parser tracks tags, attributes, quotes, comments and the raw text elements the way the HTML standard's tokenizer does, with these differences: the content of `<svg>` and `<math>` is read like HTML (where the standard differs, this parser refuses more, not less); `<![CDATA[` runs to the next `>`; an unknown future event-handler attribute that does not start with `on`, or a future element whose content is script, is not known. It does not check that tags are closed or nested correctly, and it assumes the page is served as HTML (`text/html`, UTF-8), not XHTML.
 - **`<noscript>`** is read as HTML. A browser with scripting on reads it as text; values inside are escaped for both readings, but the two readings of the template's own text differ.
 - **No Content-Security-Policy, no nonces, no CSRF tokens**, no sanitizing of HTML. These are other layers; use them as well.
 - **No resource limits**: output size and render time are bounded only by the data and the template (includes nest at most 64 deep, and so do `{% if %}`, `{% for %}` and `{% block %}` in one template). Do not render templates written by untrusted people.
 - **`check[T]` is not complete**: `Map` keys, hand-built `Value`s and data below the eighth level of a template that includes itself are only checked when rendered. Then `render` returns `Err`; it does not write partial output.
-- Not tested against browsers. The tests check the output's bytes against the rules above (`tests/xss_test.ei`: 60 payloads in 14 places), not what a browser does with them.
+- Not tested against browsers. The tests check the output's bytes against the rules above (`tests/xss_test.ei`: 60 payloads in 14 places; `tests/breakout_test.ei`: 70 payloads and every ASCII character in 23 places of the kinds added in 0.10.1), and that the structure of the output does not depend on the data (`tests/structure_test.ei`), not what a browser does with them.
 
 ## Not implemented
 
-Filters and expressions; `{% elif %}` (write `{% else if %}`); `{{ super }}` in a block; white-space control (`{%-`); escapes inside the strings of a tag (a string ends at the next quote of its kind, and `}}` or `%}` inside a string ends the tag); a `{% raw %}` tag (a literal `{{` in text is `{{ "{{" }}`, and it cannot be written inside `<script>` at all); variant payloads of enums; a configurable scheme list; JavaScript, JSON-in-script and CSS contexts; streaming output (a render returns one `String`); caching or reloading templates from disk.
+Expressions and filters beyond the five; `{% elif %}` (write `{% else if %}`); escapes inside the strings of a tag (a string ends at the next quote of its kind, and `}}` or `%}` inside a string ends the tag); white-space control on comments; variant payloads of enums; a configurable scheme list; `{% if %}` and `{% for %}` inside `<script>` and `<style>`; values in template literals, in regular expressions and after a division in a script; values in `url(..)`, selectors and at-rules of CSS; values in `srcset`; caching or reloading templates from disk.
 
 ## Toolchain notes (Eider 0.10.2)
 
 - Wrap the check around the parse in **one** constant (`must_check[T](must_parse(..))`), as above. With two constants, when the first fails the compiler stops with `index out of bounds (eiderc/interp.ei:415)` instead of printing the template's error (a compiler bug: a `comptime` constant that reads a failed structured one).
-- The line number at the end of a compile-time message (`template/template.ei:1592`) is the place of the trap in this library, not in the template; the template's place is the `line:col:` at the start of the message.
+- The line number at the end of a compile-time message (`template/template.ei:2529`) is the place of the trap in this library, not in the template; the template's place is the `line:col:` at the start of the message.
 
 ## Using it
 
@@ -282,7 +328,7 @@ In your package's `eider.toml`:
 ```toml
 [deps.template]
 git = "https://github.com/klxdev/eider-template.git"
-version = "0.10.0"
+version = "0.10.1"
 # pure: granted nothing (no `uses`)
 ```
 
@@ -302,7 +348,7 @@ unreleased work), else the installed release for `eider.toml`'s `eider = "0.10"`
 `VERSION` must have this package's MAJOR.MINOR, else they stop with exit 2 and say which
 release to use.
 
-The tests: `context_test` (what the parser accepts and refuses, with positions), `xss_test` (the payload corpus), `render_test` (every tag and kind of value, layouts, includes, render errors), `check_test` (templates against a type), `views_test` (a set embedded and checked at compile time, with its golden page), `escape_test` (the escapers), `fuzz_test` (4000 templates put together from fragments: the parser and the renderer must not trap, and the limits on nesting), and the two README programs.
+The tests: `context_test` (what the parser accepts and refuses, with positions), `places_test` (the same for scripts, styles, event handlers, unquoted values and comments, and what is written there), `xss_test` and `breakout_test` (the payload corpora), `structure_test` (30000 generated templates, each rendered with harmless and with hostile values: the structure of the output must be the same), `syntax_test` (`{% raw %}`, white-space control, `{% super %}`, filters, `render_to`), `render_test` (every tag and kind of value, layouts, includes, render errors), `check_test` (templates against a type), `views_test` (a set embedded and checked at compile time, with its golden page), `escape_test` (the escapers), `fuzz_test` (4000 templates put together from fragments: the parser and the renderer must not trap, and the limits on nesting), and the two README programs.
 
 ## Versions
 

@@ -1,0 +1,181 @@
+// The template syntax added in 0.10.1: {% raw %}, white-space control, {% super %}, filters,
+// and render_to (output to a writer). Each line is a label and what was written, or the error.
+
+import template
+import std.stream
+import std.time
+
+@[derive(TemplateData)]
+type D = { title: String, note: Option[String], tags: List[String], n: i64, on: bool, html: template.TrustedHtml, pad: String }
+
+fn data() -> D {
+    D(String.from("Tea & <cake>"), None, List[String.from("a"), String.from("b<"), String.from("c")], 12, true, template.trusted_html(String.from("<i>x</i>")), String.from("  two words \n"))
+}
+
+fn show(label: str, r: Result[String, template.Error]) uses io {
+    match r {
+        Ok(s) => print("{label}: [{s}]")
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: {m}")
+        }
+    }
+}
+
+fn one(label: str, src: str) uses io {
+    match template.parse(String.from(src)) {
+        Ok(t) => {
+            match template.check[D](t) {
+                Ok(_) => {}
+                Err(e) => {
+                    let m = template.error_text(e)
+                    print("{label}: check: {m}")
+                }
+            }
+            show(label, t.render(data()))
+        }
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: parse: {m}")
+        }
+    }
+}
+
+fn set(label: str, page: str, sources: List[template.Source]) uses io {
+    match template.compile(sources) {
+        Ok(s) => show(label, s.render(page, data()))
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: compile: {m}")
+        }
+    }
+}
+
+/// A writer that takes at most 7 bytes at a time and counts its calls.
+type Slow = { data: List[u8], calls: usize, fail_after: usize }
+
+impl stream.Writer for Slow {
+    fn write(inout self, data: List[u8]) -> Result[usize, stream.Error] {
+        self.calls += 1
+        if self.fail_after > 0 && self.calls > self.fail_after { return Err(stream.error(stream.Other, "disk full")) }
+        let mut n: usize = 0
+        for b in data {
+            if n < 7 {
+                self.data.push(b)
+                n += 1
+            }
+        }
+        Ok(n)
+    }
+    fn write_by(inout self, data: List[u8], dl: time.Deadline) -> Result[usize, stream.Error] { self.write(data) }
+    fn flush(inout self) -> Result[(), stream.Error] { Ok(()) }
+    fn flush_by(inout self, dl: time.Deadline) -> Result[(), stream.Error] { Ok(()) }
+}
+
+fn main() uses io {
+    print("-- raw")
+    one("tags as text", r#"<p>{% raw %}{{ title }} {% if on %} {# no #}{% end %}</p>"#)
+    one("the text is followed as HTML", r#"{% raw %}<p title="{% end %}{{ title }}">x</p>"#)
+    one("in a script", r#"<script>var o = {% raw %}{{a: 1}}{% end %};</script>"#)
+    one("a value after raw text in a string", r#"<script>var s = "{% raw %}{{x}}{% end %} {{ title }}";</script>"#)
+    one("raw with white-space control", "<p>  {{%- raw -%}}  {{{{ a }}}}  {{%- end -%}}  </p>")
+    one("raw without end", r#"{% raw %}{{ title }}"#)
+    one("raw with an argument", r#"{% raw x %}{% end %}"#)
+    one("raw text that breaks the HTML", r#"<p {% raw %}"{% end %}>"#)
+    one("empty raw", r#"a{% raw %}{% end %}b"#)
+
+    print("-- white-space control")
+    one("before and after a value", "<p>  {{{{- title -}}}}  </p>")
+    one("before only", "<p>  {{{{- title }}}}  </p>")
+    one("after only", "<p>  {{{{ title -}}}}  </p>")
+    one("around a loop", "<ul>\n  {{%- for t in tags %}}\n  <li>{{{{ t }}}}</li>\n  {{%- end %}}\n</ul>")
+    one("after the tags of a loop", "<ul>{{% for t in tags -%}}\n  <li>{{{{ t }}}}</li>\n{{% end -%}}\n</ul>")
+    one("if and else", "a  {{%- if on -%}}  yes  {{%- else -%}}  no  {{%- end -%}}  b")
+    one("a string value", r#"<p> {{- "x" -}} </p>"#)
+    one("inside a conditional attribute", r#"<input {% if on -%} checked {%- end %}>"#)
+    one("an attribute whose space is trimmed is refused", r#"<input {%- if on %}checked{% end %}>"#)
+    one("in a script, a line comment then runs on", "<script>// note\n  {{{{- n }}}}</script>")
+    one("a comment tag is not white-space control", "<p> {{#- as before -#}} </p>")
+    one("a dash alone", r#"{{-}}"#)
+    one("a minus inside", r#"{{ - title }}"#)
+
+    print("-- filters")
+    one("upper, lower, trim", r#"{{ title | upper }}|{{ title | lower }}|{{ pad | trim }}|"#)
+    one("chained", r#"<p title="{{ pad | trim | upper }}">{{ note | default "none" | upper }}</p>"#)
+    one("default for an absent value", r#"{{ note | default "-" }}|{{ title | default "-" }}"#)
+    one("default text is escaped", r#"{{ note | default "<none>" }}"#)
+    one("length", r#"{{ tags | length }} tags, {{ title | length }} characters"#)
+    one("in a URL", r#"<a href="/t/{{ title | lower }}">x</a>"#)
+    one("in a script", r#"<script>var t = {{ title | upper }}, n = {{ tags | length }};</script>"#)
+    one("in a loop", r#"{% for t in tags %}{{ t | upper }}{% end %}"#)
+    one("a filter on a number", r#"{{ n | upper }}"#)
+    one("unknown filter", r#"{{ title | safe }}"#)
+    one("no filter name", r#"{{ title | }}"#)
+    one("default without text", r#"{{ title | default }}"#)
+    one("a filter on a string", r#"{{ "a" | upper }}"#)
+    one("upper on a list", r#"{{ tags | upper }}"#)
+    one("a filter on trusted HTML", r#"{{ html | upper }}"#)
+    one("default keeps trusted HTML", r#"{{ html | default "x" }}"#)
+    one("a filter on the data", r#"{{ . | length }}"#)
+    one("a name that does not exist", r#"{{ nope | upper }}"#)
+    one("a pipe in a condition", r#"{% if title | upper %}x{% end %}"#)
+
+    print("-- super")
+    let layout = template.source("layout", r#"<title>{% block title %}Site{% end %}</title><main>{% block main %}<p>default {{ n }}</p>{% end %}</main>"#)
+    set("the layout's block, then more", "page", List[layout, template.source("page", r#"{% extends "layout" %}{% block title %}{{ title }} - {% super %}{% end %}"#)])
+    set("twice, and in a condition", "page", List[layout, template.source("page", r#"{% extends "layout" %}{% block main %}{% super %}{% if on %}<hr>{% super %}{% end %}{% end %}"#)])
+    set("through two layouts", "page", List[
+        layout,
+        template.source("mid", r#"{% extends "layout" %}{% block title %}Shop / {% super %}{% end %}"#),
+        template.source("page", r#"{% extends "mid" %}{% block title %}{{ title }} / {% super %}{% end %}"#),
+    ])
+    set("a block inside the layout's block", "page", List[
+        template.source("layout", r#"<main>{% block main %}<h1>{% block head %}Head{% end %}</h1>{% end %}</main>"#),
+        template.source("page", r#"{% extends "layout" %}{% block head %}New{% end %}{% block main %}<div>{% super %}</div>{% end %}"#),
+    ])
+    set("outside a block", "page", List[layout, template.source("page", r#"{% extends "layout" %}{% super %}"#)])
+    set("in a layout", "layout", List[template.source("layout", r#"{% block a %}{% super %}{% end %}"#)])
+    set("in a loop", "page", List[layout, template.source("page", r#"{% extends "layout" %}{% block main %}{% for t in tags %}{% super %}{% end %}{% end %}"#)])
+    set("in a block inside a block", "page", List[layout, template.source("page", r#"{% extends "layout" %}{% block main %}{% block inner %}{% super %}{% end %}{% end %}"#)])
+    set("with an argument", "page", List[layout, template.source("page", r#"{% extends "layout" %}{% block main %}{% super x %}{% end %}"#)])
+    one("a field named super is still a field", r#"{{ super }}"#)
+
+    print("-- render_to")
+    let t = template.parse(String.from(r#"<ul>{% for t in tags %}<li class=c-{{ t }}>{{ t }}</li>{% end %}</ul>"#)).unwrap()
+    let mut tags: List[String] = List.new()
+    for i in 0..2000 { tags.push("tag <{i}>") }
+    let big = D(String.from(""), None, tags, 0, true, template.trusted_html(String.from("")), String.from(""))
+    let whole = t.render(big).unwrap()
+    let mut buf = stream.buffer()
+    match t.render_to(big, inout buf) {
+        Ok(_) => print("a buffer: {buf.len()} bytes, equal to render: {buf.text().unwrap() == whole}")
+        Err(e) => print(template.error_text(e))
+    }
+    let mut slow = Slow(List.new(), 0, 0)
+    match t.render_to(big, inout slow) {
+        Ok(_) => print("a writer that takes 7 bytes at a time: {slow.data.len()} bytes, equal to render: {slow.data == whole.bytes()}, more than one write: {slow.calls > 1}")
+        Err(e) => print(template.error_text(e))
+    }
+    let mut failing = Slow(List.new(), 0, 3)
+    match t.render_to(big, inout failing) {
+        Ok(_) => print("no error")
+        Err(e) => print("a writer that fails: {template.error_text(e)} (after {failing.data.len()} bytes)")
+    }
+    let s = template.compile(List[template.source("a", r#"<p>{{ title }}</p>{% include "b" %}"#), template.source("b", r#"<i>{{ n }}</i>"#)]).unwrap()
+    let mut b2 = stream.buffer()
+    match s.render_to("a", data(), inout b2) {
+        Ok(_) => print("a set: {b2.text().unwrap()}")
+        Err(e) => print(template.error_text(e))
+    }
+    let mut b3 = stream.buffer()
+    match s.render_to("nope", data(), inout b3) {
+        Ok(_) => print("no error")
+        Err(e) => print("an unknown name: {template.error_text(e)}")
+    }
+    let bad = template.parse(String.from(r#"<p>{{ title }}</p>{{ tags }}"#)).unwrap()
+    let mut b4 = stream.buffer()
+    match bad.render_to(data(), inout b4) {
+        Ok(_) => print("no error")
+        Err(e) => print("an error of the data: {template.error_text(e)}")
+    }
+}

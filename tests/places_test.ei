@@ -1,0 +1,269 @@
+// The places added in 0.10.1: values inside <script> and <style>, in event-handler and
+// `style` attributes, in unquoted attribute values and in HTML comments. First what the
+// parser accepts and refuses there (every line is one template; `ok` means it parsed), then
+// what is written.
+
+import template
+import template.escape
+
+@[derive(TemplateData)]
+type Item = { name: String, qty: i64 }
+
+@[derive(TemplateData)]
+type D = { s: String, n: i64, x: f64, inf: f64, on: bool, none: Option[String], items: List[Item], tags: List[String], it: Item, html: template.TrustedHtml, e: String }
+
+fn t(label: str, src: str) uses io {
+    match template.parse(String.from(src)) {
+        Ok(_) => print("{label}: ok")
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: {m}")
+        }
+    }
+}
+
+fn data() -> D {
+    D(String.from("O'Neil \"<b>\" & </script> \\ \u{2028}é"), -3, 0.5, 1.0e300 * 1.0e300, true, None,
+      List[Item(String.from("tea <1>"), 2), Item(String.from("</script>"), 0)], List[String.from("a'b"), String.from("c")],
+      Item(String.from("one"), 1), template.trusted_html(String.from("<i>x</i>")), String.from(""))
+}
+
+fn r(label: str, src: str) uses io {
+    match template.parse(String.from(src)) {
+        Ok(tt) => {
+            match template.check[D](tt) {
+                Ok(_) => {}
+                Err(e) => {
+                    let m = template.error_text(e)
+                    print("{label}: check: {m}")
+                }
+            }
+            match tt.render(data()) {
+                Ok(out) => print("{label}: {out}")
+                Err(e) => {
+                    let m = template.error_text(e)
+                    print("{label}: render: {m}")
+                }
+            }
+        }
+        Err(e) => {
+            let m = template.error_text(e)
+            print("{label}: parse: {m}")
+        }
+    }
+}
+
+// The new places in a template that is parsed and compared with its data while this program
+// is compiled.
+const CARD: template.Template = comptime template.must_check[D](template.must_parse(r#"<div class=card-{{ n }} style="width: {{ n }}px" onclick="open('{{ s }}', {{ it }})"><script>cards.push({{ items }});</script></div>"#))
+
+fn main() uses io {
+    print("-- script: accepted")
+    t("double-quoted string", r#"<script>var a = "{{ s }}";</script>"#)
+    t("single-quoted string", r#"<script>var a = 'x{{ s }}y';</script>"#)
+    t("a whole value", r#"<script>var a = {{ s }}, b = [{{ n }}, {{ on }}];</script>"#)
+    t("after a string with escapes", r#"<script>var q = "a\"b\\", r = 'it\'s', a = "{{ s }}";</script>"#)
+    t("after comments", "<script>// it's a \"comment\"\n/* and 'another' */ var a = '{{{{ s }}}}';</script>")
+    t("after a closed template literal", r#"<script>var q = `a "b" 'c'`, a = "{{ s }}";</script>"#)
+    t("type module", r#"<script type="module">const a = "{{ s }}";</script>"#)
+    t("type text/javascript, upper case, spaces", r#"<script type=" Text/JavaScript ">var a = "{{ s }}";</script>"#)
+    t("unquoted type", r#"<script type=module>const a = {{ s }};</script>"#)
+    t("JSON data block, a whole value", r#"<script type="application/json">{{ . }}</script>"#)
+    t("JSON data block, inside a string", r#"<script type="application/ld+json">{"name": "{{ s }}", "n": {{ n }}}</script>"#)
+    t("a string holding </script written safely", r#"<script>var c = "<\/script>", a = "{{ s }}";</script>"#)
+    t("raw braces in a script", r#"<script>var o = {% raw %}{{a: 1}}{% end %}, a = "{{ s }}";</script>"#)
+    t("less-than and a space before a value", r#"<script>if (1 < {{ n }}) go();</script>"#)
+
+    print("-- script: refused")
+    t("template literal", r#"<script>var a = `{{ s }}`;</script>"#)
+    t("after a dollar and a brace in a template literal", r#"<script>var q = `${a}`, b = "{{ s }}";</script>"#)
+    t("line comment", "<script>// {{{{ s }}}}\n</script>")
+    t("block comment", r#"<script>/* {{ s }} */</script>"#)
+    t("after a division or a regular expression", r#"<script>var r = /"/, a = "{{ s }}";</script>"#)
+    t("after a division", r#"<script>var h = w / 2, a = {{ n }};</script>"#)
+    t("right after a slash", r#"<script>var h = 1 /{{ n }};</script>"#)
+    t("right after a backslash", r#"<script>var a = "\{{ s }}";</script>"#)
+    t("string not closed on its line", "<script>var q = \"a\nb\"; var a = \"{{{{ s }}}}\";</script>")
+    t("after --> in code", r#"<script>while (n --> 0) f("{{ s }}");</script>"#)
+    t("after # in code", "<script>#!x \"\nvar a = \"{{{{ s }}}}\";</script>")
+    t("after a character reference", r#"<script>var a = &quot;{{ s }}&quot;;</script>"#)
+    t("right after <", r#"<script>if (1 <{{ n }}) go();</script>"#)
+    t("inside the end tag", r#"<script>var a = 1;</scr{{ s }}ipt>"#)
+    t("a type that is not script", r#"<script type="text/template"><b>{{ s }}</b></script>"#)
+    t("a type with parameters", r#"<script type="text/javascript; charset=utf-8">var a = "{{ s }}";</script>"#)
+    t("importmap", r#"<script type="importmap">{"imports": {"a": "{{ s }}"}}</script>"#)
+    t("a type that depends on the data", r#"<script type="{% if on %}module{% else %}text/plain{% end %}">var a = "{{ s }}";</script>"#)
+    t("a conditional type", r#"<script {% if on %}type="text/plain"{% end %}>var a = "{{ s }}";</script>"#)
+    t("a type with a character reference", r#"<script type="text/&#106;avascript">var a = "{{ s }}";</script>"#)
+    t("the first of two types counts", r#"<script type="text/plain" type="module">var a = "{{ s }}";</script>"#)
+    t("single-quoted text in JSON", r#"<script type="application/json">{'a': '{{ s }}'}</script>"#)
+    t("script in svg", r#"<svg><script>var a = "{{ s }}";</script></svg>"#)
+    t("script in math", r#"<math><script>var a = "{{ s }}";</script></math>"#)
+    t("script after svg is closed", r#"<svg><g/></svg><script>var a = "{{ s }}";</script>"#)
+    t("control tag in a script", r#"<script>{% if on %}go("{{ s }}"){% end %}</script>"#)
+    t("xmp is still refused", r#"<xmp>{{ s }}</xmp>"#)
+
+    print("-- style: accepted")
+    t("a declaration's value", r#"<style>p { color: {{ s }}; width: {{ n }}px }</style>"#)
+    t("part of a value", r#"<style>p { margin: 0 {{ n }}px 0 #{{ s }} }</style>"#)
+    t("in a string", r#"<style>p::before { content: "{{ s }}"; font-family: '{{ s }}', serif }</style>"#)
+    t("in rgb() and calc()", r#"<style>p { color: rgb({{ n }}, 0, 0); width: calc(100% - {{ n }}px) }</style>"#)
+    t("inside @media", r#"<style>@media (max-width: 600px) { p { color: {{ s }} } }</style>"#)
+    t("after a comment and a url()", r#"<style>/* it's */ p { background: url( a\)b.png ); color: {{ s }} }</style>"#)
+    t("after a quoted url()", r#"<style>p { background: url("a).png"); color: {{ s }} }</style>"#)
+    t("after an escape in the value", r#"<style>p { color: \72 ed {{ s }} }</style>"#)
+    t("type text/css", r#"<style type="text/css">p { color: {{ s }} }</style>"#)
+    t("style attribute", r#"<p style="color: {{ s }}; width: {{ n }}px">x</p>"#)
+    t("style attribute, a string", r#"<p style="font-family: '{{ s }}'">x</p>"#)
+    t("style attribute, single quotes", r#"<p style='content: "{{ s }}"'>x</p>"#)
+    t("after a conditional declaration", r#"<p style="{% if on %}display: none; {% end %}color: {{ s }}">x</p>"#)
+    t("after a choice of values", r#"<p style="color: {% if on %}red{% else %}blue{% end %}; width: {{ n }}px">x</p>"#)
+
+    print("-- style: refused")
+    t("a selector", r#"<style>{{ s }} { color: red }</style>"#)
+    t("part of a selector", r#"<style>p.{{ s }} { color: red }</style>"#)
+    t("a nested selector", r#"<style>div { p:{{ s }} { color: red } }</style>"#)
+    t("a property name", r#"<style>p { {{ s }}: red }</style>"#)
+    t("a whole declaration", r#"<p style="{{ s }}">x</p>"#)
+    t("an at-rule", r#"<style>@import "{{ s }}";</style>"#)
+    t("an at-rule's condition", r#"<style>@media (max-width: {{ n }}px) { p { color: red } }</style>"#)
+    t("url()", r#"<style>p { background: url({{ s }}) }</style>"#)
+    t("a quoted url()", r#"<style>p { background: url("{{ s }}") }</style>"#)
+    t("a string in a function", r#"<style>p { background: image-set("{{ s }}" 1x) }</style>"#)
+    t("another function", r#"<style>p { width: attr({{ s }}) }</style>"#)
+    t("a function name", r#"<style>p { color: {{ s }}(1, 2, 3) }</style>"#)
+    t("the end of a function name", r#"<style>p { background: ur{{ s }}(x.png) }</style>"#)
+    t("the start of a function name", r#"<style>p { background: {{ s }}rl(x.png) }</style>"#)
+    t("an attribute selector", r#"<style>a[href="{{ s }}"] { color: red }</style>"#)
+    t("a comment", r#"<style>/* {{ s }} */</style>"#)
+    t("behavior", r#"<style>p { behavior: {{ s }} }</style>"#)
+    t("an escaped property name", r#"<style>p { c\6f lor: {{ s }} }</style>"#)
+    t("after an unbalanced bracket", r#"<style>p { margin: (1; color: {{ s }} }</style>"#)
+    t("after a string not closed on its line", "<style>p {{ content: \"a\n; color: {{{{ s }}}} }}</style>")
+    t("after a quote inside url()", r#"<style>p { background: url(a"b); color: {{ s }} }</style>"#)
+    t("after an escaped function name", r#"<style>p { background: u\72 l(a'b); color: {{ s }} }</style>"#)
+    t("after a character reference in a style attribute", r#"<p style="content: &quot;{{ s }}&quot;">x</p>"#)
+    t("a declaration whose name may go on from a branch", r#"<p style="{% if on %}x{% end %}color: {{ s }}">x</p>"#)
+    t("a function whose name comes from a branch", r#"<p style="width: {% if on %}calc{% else %}attr{% end %}({{ n }})">x</p>"#)
+    t("after branches that end apart", r#"<p style="{% if on %}color: red{% else %}background: url(x.png{% end %}; width: {{ n }}px">x</p>"#)
+    t("a type that is not CSS", r#"<style type="text/less">p { color: {{ s }} }</style>"#)
+    t("style in svg", r#"<svg><style>p { color: {{ s }} }</style></svg>"#)
+    t("right after <", r#"<style>p { color: <{{ s }} }</style>"#)
+    t("control tag in a style", r#"<style>{% if on %}p { color: red }{% end %}</style>"#)
+
+    print("-- event handlers: accepted")
+    t("in a string", r#"<button onclick="go('{{ s }}')">x</button>"#)
+    t("a whole value", r#"<button onclick="go({{ n }}, {{ items }})">x</button>"#)
+    t("single-quoted attribute", r#"<button onclick='go("{{ s }}")'>x</button>"#)
+    t("upper case name", r#"<body ONLOAD="init('{{ s }}')">"#)
+    t("a branch that leaves the script where it was", r#"<a onclick="{% if on %}a(){% else %}b(){% end %}; go('{{ s }}')">x</a>"#)
+
+    print("-- event handlers: refused")
+    t("unquoted", r#"<button onclick=go({{ n }})>x</button>"#)
+    t("after a character reference", r#"<button onclick="go(&quot;{{ s }}&quot;)">x</button>"#)
+    t("after an ampersand", r#"<button onclick="a && go('{{ s }}')">x</button>"#)
+    t("template literal", r#"<button onclick="go(`{{ s }}`)">x</button>"#)
+    t("after a division", r#"<button onclick="go(a / 2, '{{ s }}')">x</button>"#)
+    t("after a branch that opens a string", r#"<a onclick="go({% if on %}'{% end %}{{ s }}')">x</a>"#)
+    t("after a loop that opens a string", r#"<a onclick="go({% for x in tags %}'{% end %}{{ s }}')">x</a>"#)
+
+    print("-- unquoted attribute values: accepted")
+    t("a whole value", r#"<p title={{ s }}>x</p>"#)
+    t("a whole value, then another attribute", r#"<input value={{ s }} name=q>"#)
+    t("after text", r#"<p class=item-{{ s }}-x id=i{{ n }}>x</p>"#)
+    t("a whole URL", r#"<a href={{ s }}>x</a>"#)
+    t("in a conditional attribute", r#"<p {% if on %}title={{ s }}{% end %}>x</p>"#)
+
+    print("-- unquoted attribute values: refused")
+    t("text after a whole value", r#"<p title={{ s }}x>x</p>"#)
+    t("two values", r#"<p title={{ s }}{{ s }}>x</p>"#)
+    t("a slash after a whole value", r#"<input value={{ s }}/>"#)
+    t("a URL after text", r#"<a href=/u/{{ s }}>x</a>"#)
+    t("a URL that loads code", r#"<script src={{ s }}></script>"#)
+    t("an event handler", r#"<p onclick={{ s }}>x</p>"#)
+    t("a style", r#"<p style={{ s }}>x</p>"#)
+    t("srcset", r#"<img srcset={{ s }}>"#)
+    t("meta content", r#"<meta name=description content={{ s }}>"#)
+    t("a branch after a whole value", r#"<p title={{ s }}{% if on %} x{% end %}>x</p>"#)
+
+    print("-- comments: accepted")
+    t("a value", r#"<!-- {{ s }} -->"#)
+    t("after text", r#"<!-- built for {{ s }} on {{ n }} -->"#)
+
+    print("-- comments: refused")
+    t("right after the opener", r#"<!--{{ s }}-->"#)
+    t("right after a dash", r#"<!-- a -{{ s }}> -->"#)
+    t("right after two dashes", r#"<!-- a --{{ s }}> -->"#)
+    t("right after --!", r#"<!-- a --!{{ s }}> -->"#)
+    t("control tag in a comment", r#"<!-- {% if on %}x{% end %} -->"#)
+    t("doctype", r#"<!DOCTYPE {{ s }}>"#)
+
+    print("-- templates without values there parse as before")
+    t("conditional type, no value", r#"<script {% if on %}type="module"{% end %}>go()</script>"#)
+    t("type from branches, no value", r#"<script type="{% if on %}module{% else %}text/plain{% end %}">go()</script>"#)
+    t("branches of a handler that end apart", r#"<a onclick="go({% if on %}'a{% else %}'b{% end %}')">x</a>"#)
+    t("loop in a handler", r#"<a onclick="{% for x in tags %}f('{% end %}')">x</a>"#)
+    t("branches of a style that end apart", r#"<p style="{% if on %}color: red{% else %}background: url(x.png{% end %}">x</p>"#)
+    t("any script text", r#"<script>var r = /"/g, t = `${a}`; a --> b; x = a / b / c # ' </script>"#)
+    t("any style text", r#"<style>p { margin: (1; content: "a } q[x="1"] { } } } @import 'x'; &amp; </style>"#)
+    t("an svg in a branch", r#"{% if on %}<svg>{% end %}<p>x</p>"#)
+
+    print("-- written")
+    r("script strings", r#"<script>var a = "{{ s }}", b = '{{ s }}';</script>"#)
+    r("script values", r#"<script>var s = {{ s }}, n = {{ n }}, x = {{ x }}, inf = {{ inf }}, on = {{ on }}, none = {{ none }}, e = {{ e }};</script>"#)
+    r("script lists and records", r#"<script>var items = {{ items }}, tags = {{ tags }}, it = {{ it }};</script>"#)
+    r("the data itself", r#"<script type="application/json">{{ it }}</script>"#)
+    r("JSON data block", r#"<script type="application/json">{"s": "{{ s }}", "n": {{ n }}, "items": {{ items }}}</script>"#)
+    r("a number after a minus", r#"<script>var a = 1-{{ n }};</script>"#)
+    r("a string literal", r#"<script>var a = {{ "it's </script>" }}, b = "{{ 'a"b' }}";</script>"#)
+    r("trusted HTML in a script", r#"<script>var a = {{ html }};</script>"#)
+    r("trusted HTML in a script string", r#"<script>var a = "{{ html }}";</script>"#)
+    r("style values", r#"<style>p { color: {{ s }}; width: {{ n }}px; opacity: {{ x }}; height: {{ e }} }</style>"#)
+    r("style strings", r#"<style>p::before { content: "{{ s }}" }</style>"#)
+    r("style attribute", r#"<p style="width: {{ n }}px; color: {{ s }}; font-family: '{{ s }}'">x</p>"#)
+    r("a list in a style", r#"<style>p { color: {{ tags }} }</style>"#)
+    r("event handler", r#"<button onclick="go('{{ s }}', {{ n }}, {{ tags }}, {{ it }})">x</button>"#)
+    r("event handler, single-quoted attribute", r#"<button onclick='go("{{ s }}", {{ s }})'>x</button>"#)
+    r("unquoted values", r#"<p title={{ s }} class=c-{{ s }} lang={{ n }} id={{ e }} data-x={{ none }}>x</p>"#)
+    r("unquoted URLs", r#"<a href={{ s }}>a</a><a href={{ e }}>b</a><a href={{ "javascript:alert(1)" }}>c</a><a href={{ "/a b?c=d&e" }}>d</a>"#)
+    r("trusted HTML in an unquoted value", r#"<p title={{ html }}>x</p>"#)
+    r("comment", r#"<!-- {{ s }} / {{ "a --> b --!> c" }} / {{ n }} -->"#)
+    match CARD.render(data()) {
+        Ok(out) => print("parsed at compile time: {out}")
+        Err(e) => print(template.error_text(e))
+    }
+
+    print("-- data that does not fit")
+    let proto = template.Record(List[template.Field(String.from("__proto__"), template.Text(String.from("x")))])
+    let in_script = template.parse(String.from(r#"<script>var o = {{ . }};</script>"#)).unwrap()
+    match in_script.render(proto) {
+        Ok(out) => print("a key __proto__ in a script: {out}")
+        Err(e) => print("a key __proto__ in a script: {template.error_text(e)}")
+    }
+    let in_json = template.parse(String.from(r#"<script type="application/json">{{ . }}</script>"#)).unwrap()
+    match in_json.render(proto) {
+        Ok(out) => print("a key __proto__ in a JSON data block: {out}")
+        Err(e) => print("a key __proto__ in a JSON data block: {template.error_text(e)}")
+    }
+    let nested = template.Record(List[template.Field(String.from("a"), template.Items(List[template.Null, template.Bool(false), template.Float(-1.25), template.Trusted(String.from("<b>")), template.Record(List.new()), template.Items(List.new())]))])
+    match in_script.render(nested) {
+        Ok(out) => print("every kind of value: {out}")
+        Err(e) => print("every kind of value: {template.error_text(e)}")
+    }
+
+    print("-- the escapers on their own")
+    let sample = String.from("a'b\"c</d>&\\ -- \n\u{2028}é")
+    print("js_string: {escape.js_string(sample)}")
+    print("css_string: {escape.css_string(sample)}")
+    print("attr_unquoted: {escape.attr_unquoted(sample)}")
+    let nothing = escape.attr_unquoted(String.from(""))
+    print("attr_unquoted of nothing: {nothing}")
+    let note = escape.comment(String.from("a --> b <c> & d"))
+    print("comment: {note}")
+    for v in ["#ff8800", "12.5%", "Fira Sans, serif", "red;", "url(x)", "a--b", "1px/2", "a:b", ""] {
+        match escape.css_value(String.from(v)) {
+            Some(ok) => print("css_value `{v}`: {ok}")
+            None => print("css_value `{v}`: refused")
+        }
+    }
+}
