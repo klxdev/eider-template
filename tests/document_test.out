@@ -41,7 +41,7 @@ a CDATA section in an svg style: ok => <svg><style><![CDATA[ a > b { fill: red }
 a CDATA section in svg: ok => <svg><text><![CDATA[ a > <b title="x"> ]]>pwn(1)</text></svg><script>var v = "pwn\u00281\u0029";</script>
 a value in a CDATA section: main:1:22: a value cannot go in a CDATA section
 `<![CDATA[` outside svg is a declaration, as before: ok => <![CDATA[ a > <b title="pwn(1)">x</b>
-`<![CDATA[` where the place is not known: main:1:33: no value can follow `<![CDATA[` in a place that may be in <svg> or <math> (see the README: what is followed in <svg>): there it starts a CDATA section, which ends at `]]>`, and in HTML a declaration, which ends at `>`
+`<![CDATA[` where the place is not known: main:1:33: no value can follow `<![CDATA[` in a place that may be in <svg> or <math> (see the README: what is followed in <svg>), or in a <title>, <style> or other raw text element in <select>: in <svg> and <math> it starts a CDATA section, which ends at `]]>`, and in HTML a declaration, which ends at `>`
 the end tag inside a CDATA section: main:1:40: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
 -- a template inside another
 a partial with markup in its title, included in svg (ran in 0.10.0): p:1:28: this value is escaped for text, but here it is in a script (where `p` is included; by itself it is read from the start of a page)
@@ -118,6 +118,45 @@ fill `x url(#a`: <rect fill="unsafe-css"/>
 fill `rgb(1,2,3) url(x.svg#a)`: <rect fill="unsafe-css"/>
 fill `a (b)`: <rect fill="unsafe-css"/>
 fill `ürl(x)`: <rect fill="unsafe-css"/>
+-- <noscript> where HTML begins again inside <svg> and <math>
+in svg title, the end tag in a comment (ran in 0.10.0): main:1:59: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+in svg desc, the end tag in an attribute: main:1:63: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+in foreignObject: main:1:67: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+in math mtext: main:1:60: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+in math ms: main:1:57: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+in math mi: main:1:57: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+in annotation-xml: main:1:90: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+after text: main:1:60: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+after a comment: main:1:67: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+after a CDATA section: main:1:72: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+after an empty {% if %}: main:1:79: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+a partial with the noscript, included in svg title: p:1:47: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+a noscript closed in its own text there: ok => <svg><title><noscript><p class="pwn(1)">pwn(1)</p></noscript></title></svg><p>pwn(1)</p>
+in svg g it is an element of svg: read one way: ok => <svg><g><noscript><!-- </noscript>pwn(1) --></noscript></g></svg>
+-- `<!` and what follows it
+`<!-[CDATA[` in svg is a comment to the first `>` (ran in 0.10.1's second version): ok => <svg><!-[CDATA[><svg>]]></svg><title><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></title>
+the same, a script: main:1:46: a value inside a <script> or <style> that may be in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup there). Whether the place is in <svg> is not known after a <foreignObject>, <title> or <desc> with elements in it, after <p>, <div> and the other HTML elements inside <svg>, after an end tag in <svg> that closes nothing, and after an <svg> opened in one branch of an {% if %} (the same holds for a <style> in <select>): move the element before the <svg>, or put the data in a quoted `data-` attribute
+the same in math: ok => <math><!-[CDATA[><math>]]></math><textarea><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></textarea>
+`<![cdata[` in lower case: ok => <svg><![cdata[><svg>]]></svg><title><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></title>
+`<!DOCTYPE[CDATA[`: ok => <svg><!DOCTYPE[CDATA[><svg>]]></svg><title><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></title>
+`<?[CDATA[`: ok => <svg><?[CDATA[><svg>]]></svg><title><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></title>
+`</[CDATA[`: ok => <svg></[CDATA[><svg>]]></svg><title><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></title>
+`<![CDATA [` with a space: ok => <svg><![CDATA [><svg>]]></svg><title><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></title>
+`<!--[CDATA[` is a comment: ok => <svg><!--[CDATA[><svg>]]>--></svg><title><img src=x onerror="pwn(1)"></title>
+`<![CDATA[` itself is a section: ok => <svg><![CDATA[><svg>]]></svg><title><img src=x onerror="pwn(1)"></title>
+`<!->` and `<!>` are whole: ok => <svg><!-><!><text>pwn(1)</text></svg><title><img src=x onerror="pwn(1)"></title>
+`<!-->` and `<!--->` are whole comments: ok => <svg><!--><!---><text>pwn(1)</text></svg><title><img src=x onerror="pwn(1)"></title>
+`<!-` and a comment's end: ok => <svg><!- --><text>pwn(1)</text></svg><title><img src=x onerror="pwn(1)"></title>
+-- `<![CDATA[` in <select>, where older browsers read <title> and <style> as markup
+in a style in select (a script for older browsers): main:1:49: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+in a title in select: main:1:41: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+in a select in svg desc: main:1:60: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+in a style in select, a value in text after it: main:1:55: no value can follow `<![CDATA[` in a place that may be in <svg> or <math> (see the README: what is followed in <svg>), or in a <title>, <style> or other raw text element in <select>: in <svg> and <math> it starts a CDATA section, which ends at `]]>`, and in HTML a declaration, which ends at `>`
+in a style in select, no value after it: ok => <select><style><![CDATA[ a > b {} ]]></style><option>x</option></select>
+a value right after `<!` in a title in select (it could make `<!--`): main:1:18: a value right after `<`, `<!` or `]` in a <title> or <textarea> that may be read as markup (in <select>, or where the place may be in <svg> or <math>): write `&lt;`, or put a space before the value
+a value after `<` and a space there: ok => <select><title>a < pwn(1)</title></select>pwn(1)
+in a style in svg, as before: ok => <svg><style><![CDATA[ a > b {} ]]></style><text>pwn(1)</text></svg>
+in a title outside select and svg, as before: ok => <title><![CDATA[ a > b ]]> pwn(1)</title><p>pwn(1)</p>
 -- smaller things
 two CSS values in a row: main:1:25: in the attribute `style`: two values in a row in CSS (together they could make `--`): put a space between them
 a CSS value after a minus: main:1:20: in the attribute `style`: a value right after `-` in CSS could make `--`: write `calc(0px - {{ n }}px)`, or put the sign in the value

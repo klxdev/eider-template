@@ -35,7 +35,9 @@ be refused.
     that closes nothing, an `<svg>` opened in one branch of an `{% if %}`, an `<svg>` in
     `<select>` or `<noscript>`): every value after a `<title>`, `<textarea>` or raw text
     element with a tag in its content, and after `<![CDATA[`; in `<select>`: every value
-    after a `<title>` with a tag in its content; a set in which a value of an included
+    after a `<title>`, `<style>` or raw text element with a tag or `<![CDATA[` in its
+    content (browsers before 2025 read these as markup there:
+    `<select><style><script></style>{{ a }}</script>` ran `a`); a set in which a value of an included
     template, a block or a layout would be in another place than the one it was escaped
     for, or where it is refused (`compile` returns the error, naming the template).
   - Newly accepted: a template that ends inside `<svg><title>` (it ends in markup, not in a
@@ -50,7 +52,9 @@ be refused.
   escaped for text and ran as a handler. Now refused: every value after a `<noscript>` whose
   `</noscript>` is inside a tag, an attribute value, a comment, a `<script>`, a `<style>`,
   a `<title>` or a `<textarea>`, and a value right after `<` inside `<noscript>`. A
-  `<noscript>` closed in its own text is as before.
+  `<noscript>` closed in its own text is as before. A `<noscript>` in a `<title>`,
+  `<desc>`, `<foreignObject>` or MathML text element of `<svg>` or `<math>` is the HTML
+  element, and is followed in the same way.
 - **`fill`, `stroke`, `filter`, `clip-path`, `mask`, `marker`, `marker-start`, `marker-mid`,
   `marker-end`, `cursor`, `color-profile`.** They were ordinary attributes, and take
   `url(..)`: `<rect fill="{{ a }}">` with `url(https://evil.example/x.svg#a)` made the
@@ -61,7 +65,7 @@ be refused.
   refused: a value in one of them when it is not quoted, after a quote, a backslash or `&`
   of the template, or after branches that leave different brackets open.
 
-Three more in what the first build of 0.10.1 added (not in any release):
+In what the earlier builds of 0.10.1 added (not in any release):
 
 - A `{% for %}` in an event-handler or `style` attribute whose body ends at another point of
   the script or the CSS than it begins (`{% for x in xs %}'{{ x }}{% end %}`) was accepted,
@@ -77,6 +81,9 @@ Three more in what the first build of 0.10.1 added (not in any release):
   was not seen as `${`: refused. `render_to` with a writer that takes few bytes at a time
   copied the rest of the page for every call; it now offers pieces of about twice what the
   writer last took.
+- `<!-[CDATA[`, with one dash, was followed as a CDATA section inside `<svg>` and `<math>`;
+  a browser ends it at the first `>`. Only `<![CDATA[`, these letters right after `<!`, is
+  one; everything else after `<!` but `--` runs to the first `>`.
 
 ### Added
 

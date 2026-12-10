@@ -1,10 +1,12 @@
 // The structure of a page must not depend on the data. 60000 templates are put together by a
-// fixed pseudo-random sequence: 30000 from fragments of script, CSS, tags and comments, 10000
+// fixed pseudo-random sequence, and 50160 more are every combination of an element whose
+// content is read in another way, something before the next tag, a declaration or a
+// <noscript> that ends in an odd place, a value and an end. Of the random ones: 30000 from fragments of script, CSS, tags and comments, 10000
 // from those and fragments of documents (<svg>, <math>, <noscript>, <select>, CDATA, raw
 // text elements, `type` attributes, paint attributes), 20000 as an opening (what the value
 // is inside), a middle and a probe (a place for a value), some with the probe in a second
 // template that the first includes. Each one that parses is rendered with one harmless set
-// of values and 36 hostile ones, and every output is reduced to its structure by a reader
+// of values and 36 hostile ones (the combinations with six), and every output is reduced to its structure by a reader
 // of HTML, script and CSS written apart from the library. The structures must be equal: then
 // no hostile value has ended a string, a declaration, an attribute, a comment or an element,
 // or started one. A line that begins with MISMATCH is a bug.
@@ -637,18 +639,32 @@ fn main() uses io {
     let probe = [r#"<img src=x onerror="{{ a }}">"#, r#"<a href="{{ a }}">x</a>"#, r#"<b class={{ b }}>x</b>"#, r#"<script>var v = {{ a }};</script>"#, r#"var v = {{ a }}; var o = {{ r }};"#, r#"<p style="color: {{ a }}">x</p>"#, r#"<title><img src=x onerror="{{ a }}"></title>"#, r#"<textarea><a href="{{ a }}">x</a></textarea>"#, r#"<style>p { color: {{ a }} }</style>"#, r#"{{ a }}"#, r#"<b title="{{ a }}">{{ b }}</b>"#, r#"<script src="/js/{{ a }}"></script>"#, r#"<script xlink:href="{{ a }}"></script>"#, r#"<rect fill="{{ a }}" stroke='{{ b }}'/>"#, r#"<p onclick="f({% for x in xs %}'{{ x }}{% end %})">x</p>"#, r#"<p onclick="f({% for x in xs %}'{{ x }}', {% end %}0)">x</p>"#, r#"<p style="content: {% for x in xs %}'{{ x }}'{% if loop.last %}){% else %} url({% end %}{% end %}">x</p>"#, r#"<p style="{% for x in xs %}color: {{ x }}; {% end %}">x</p>"#, r#"<title><a href="{{ a }}">x</a></title>"#, r#"<script>var o = {{ r }};</script>"#]
     let nprobe: u64 = 20
 
+    // the same, every combination: an element whose content is read in another way (or
+    // none), something before the next tag, a declaration or a <noscript> that ends in an
+    // odd place, a value, an end
+    let ctx = [r#""#, r#"<svg>"#, r#"<math>"#, r#"<svg><title>"#, r#"<svg><desc>"#, r#"<svg><foreignObject>"#, r#"<math><mtext>"#, r#"<math><ms>"#, r#"<math><mi>"#, r#"<math><annotation-xml encoding="text/html">"#, r#"<math><annotation-xml>"#, r#"<select>"#, r#"<select><title>"#, r#"<select><style>"#, r#"<select><title/>"#, r#"<svg><desc><select><style>"#, r#"<svg><style>"#, r#"<svg><title/>"#, r#"<svg><g>"#]
+    let between = [r#""#, r#"x"#, r#"<!--c-->"#, r#"<![CDATA[x]]>"#, r#"{% if on %}{% end %}"#, r#"<svg>"#]
+    let odd = [r#"<noscript><!-- </noscript>"#, r#"<noscript><p title="</noscript>"#, r#"<noscript><textarea></noscript>"#, r#"<noscript><![CDATA[</noscript>]]>"#, r#"<!-[CDATA[><svg>]]></svg>"#, r#"<![CDATA[><svg>]]></svg>"#, r#"<![cdata[><svg>]]></svg>"#, r#"<!DOCTYPE[CDATA[><svg>]]></svg>"#, r#"<!--[CDATA[><svg>]]>--></svg>"#, r#"<![CDATA[><script>/*]]></style>*/"#, r#"<![CDATA[><script>/*]]>*/"#, r#"<!-[CDATA[><math>]]></math>"#, r#"<?[CDATA[><svg>]]></svg>"#, r#"</[CDATA[><svg>]]></svg>"#, r#"<!><svg>]]></svg>"#, r#"<!-><svg>--></svg>"#, r#"<!--><svg>--></svg>"#, r#"<!---><svg>--></svg>"#, r#"<!--<!-><svg>--></svg>"#, r#"<![CDATA[]]><svg></svg>"#, r#"<![CDATA[<title>"#, r#"<![CDATA [><svg>]]></svg>"#]
+    let ends = [r#""#, r#" -->"#, r#"</script>"#, r#"">"#]
+    let nctx: usize = 19
+    let nbetween: usize = 6
+    let nodd: usize = 22
+    let nends: usize = 4
+    let eprobes: List[usize] = List[0, 3, 6, 7, 9]
+    let nplan = nctx * nbetween * nodd * nends * 5
+
     let mut seed: u64 = 20261210
     let mut parsed: usize = 0
     let mut refused: usize = 0
     let mut compared: usize = 0
     let mut render_errors: usize = 0
     let mut mismatches: usize = 0
-    for round in 0..60000 {
+    for round in 0..(60000 + nplan) {
         // the first 30000 as before 0.10.1's document reader; then documents
-        let kind = if round < 30000 { next(inout seed) % 8 } else if round < 40000 { 8 } else { 9 }
+        let kind = if round < 30000 { next(inout seed) % 8 } else if round < 40000 { 8 } else if round < 60000 { 9 } else { 10 }
         let mut src = String.from("")
         let mut part = String.from("")
-        let len = 1 + next(inout seed) % 10
+        let len: u64 = if kind == 10 { 0 } else { 1 + next(inout seed) % 10 }
         if kind == 0 { src.push_str("<script>") }
         if kind == 1 { src.push_str("<script type=\"application/json\">") }
         if kind == 2 { src.push_str("<style>") }
@@ -688,6 +704,19 @@ fn main() uses io {
             if next(inout seed) % 2 == 0 { part.push_str(mid[(next(inout seed) % nmid) as usize]) }
             part.push_str(probe[(next(inout seed) % nprobe) as usize])
         }
+        if kind == 10 {
+            let mut q = round - 60000
+            src.push_str(ctx[q % nctx])
+            q = q / nctx
+            src.push_str(between[q % nbetween])
+            q = q / nbetween
+            src.push_str(odd[q % nodd])
+            q = q / nodd
+            let e = q % nends
+            q = q / nends
+            src.push_str(probe[eprobes[q]])
+            src.push_str(ends[e])
+        }
         let t = match template.compile(List[template.Source(String.from("main"), src.copy()), template.Source(String.from("p"), part.copy())]) {
             Ok(t) => t
             Err(e) => {
@@ -705,7 +734,9 @@ fn main() uses io {
                     continue
                 }
             }
+            // (the combinations with six of the hostile sets)
             for k in 1..SETS {
+                if kind == 10 && !(k == 2 || k == 3 || k == 25 || k == 32 || k == 33 || k == 35) { continue }
                 match t.render("main", data(k, on)) {
                     Ok(s) => {
                         compared += 1

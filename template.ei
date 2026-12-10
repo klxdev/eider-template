@@ -1222,7 +1222,9 @@ fn set_unknown(inout env: Env) {
 fn env_start_tag(inout env: Env, tag: List[u8], slash: u8) {
     let z = zone(env)
     let root = is(tag, "svg") || is(tag, "math")
-    if is(tag, "noscript") && z != 1 { env.ns = true }
+    // (in an element of <svg> whose content is HTML, such as <title> or <foreignObject>,
+    // <noscript> is the HTML element)
+    if is(tag, "noscript") && (z != 1 || is_integration(fs_top(env.fs))) { env.ns = true }
     if z == 0 {
         if is(tag, "select") && env.sel == 0 { env.sel = 1 }
         if is(tag, "template") && env.sel != 0 { env.sel = 2 }
@@ -1376,10 +1378,21 @@ fn raw_feed(inout st: State, c: u8) -> Option[str] {
     if sh == 1 {
         if c == 60 { st.env.sh = 2 }
     } else if sh >= 10 && sh < 20 {
-        // `<![CDATA[`: a section of text in <svg> and <math>, and text here anyway
+        // `<![CDATA[`: a section of text that ends at `]]>` in <svg> and <math>. Where the
+        // place is only maybe there (or in <select>, whose content is HTML), it may also be
+        // a declaration that ends at the first `>`.
         let want = "![CDATA[".bytes()
         if c == want[(sh - 9) as usize] {
-            st.env.sh = if sh == 16 { 20 } else { sh + 1 }
+            if sh == 16 {
+                if zone(st.env) == 1 {
+                    st.env.sh = 20
+                } else {
+                    st.env.lost = L_CDATA
+                    st.env.sh = 1
+                }
+            } else {
+                st.env.sh = sh + 1
+            }
         } else {
             st.env.lost = L_RAW
             st.env.sh = 1
@@ -1472,6 +1485,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             st.aux = List.new()
         } else if c == 63 {
             st.mode = M_DECL
+            st.aux = List.new()
         } else if c != 60 {
             st.mode = M_TEXT
         }
@@ -1488,11 +1502,14 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             st.mode = M_TEXT
         } else {
             st.mode = M_DECL
+            st.aux = List.new()
         }
         return None
     }
     if m == M_BANG {
-        // `<!--` starts a comment; anything else after `<!` runs to the next `>`
+        // `<!--` starts a comment; anything else after `<!` runs to the next `>` (also
+        // `<!-x`, and `<!DOCTYPE`), but for `<![CDATA[` in <svg> and <math>
+        let first = st.aux.len() == 0
         if c == 45 {
             st.aux.push(c)
             if st.aux.len() == 2 {
@@ -1504,9 +1521,9 @@ fn feed(inout st: State, c: u8) -> Option[str] {
         }
         st.aux = List.new()
         st.mode = if c == 62 { M_TEXT } else { M_DECL }
-        // `<![CDATA[` is a section that ends at `]]>` in <svg> and <math>, and a declaration
-        // that ends at `>` in HTML
-        if c == 91 && zone(st.env) != 0 { st.aux.push(91) }
+        // `<![CDATA[` (these letters, right after `<!`) is a section that ends at `]]>` in
+        // <svg> and <math>, and a declaration that ends at `>` in HTML
+        if first && c == 91 && zone(st.env) != 0 { st.aux.push(91) }
         return None
     }
     if m == M_DECL {
@@ -1684,7 +1701,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
 
 fn lost_why(l: u8) -> str {
     if l == L_NOSCRIPT { return "no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently" }
-    if l == L_CDATA { return "no value can follow `<![CDATA[` in a place that may be in <svg> or <math> (see the README: what is followed in <svg>): there it starts a CDATA section, which ends at `]]>`, and in HTML a declaration, which ends at `>`" }
+    if l == L_CDATA { return "no value can follow `<![CDATA[` in a place that may be in <svg> or <math> (see the README: what is followed in <svg>), or in a <title>, <style> or other raw text element in <select>: in <svg> and <math> it starts a CDATA section, which ends at `]]>`, and in HTML a declaration, which ends at `>`" }
     if l == L_BRANCH { return "no value can follow a {{% if %}} or {{% for %}} that leaves the content of an element that may be text or markup (in <svg>, <math>, <select> or <noscript>) at different points" }
     "no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text"
 }
@@ -1722,6 +1739,9 @@ fn print_ctx(inout st: State) -> Result[u8, String] {
     if m == M_TEXT { return Ok(CTX_TEXT) }
     if m == M_RCDATA {
         if rc_partial(st) { return Err(String.from("a value right after `<` in a <title> or <textarea> could complete its end tag: write `&lt;`")) }
+        // where the content may be markup: not inside what may be the start of a tag, a
+        // comment or a CDATA section, or the end of one
+        if st.env.sh >= 2 && st.env.sh != 20 { return Err(String.from("a value right after `<`, `<!` or `]` in a <title> or <textarea> that may be read as markup (in <select>, or where the place may be in <svg> or <math>): write `&lt;`, or put a space before the value")) }
         return Ok(CTX_TEXT)
     }
     if m == M_RAW && (is(st.tag, "script") || is(st.tag, "style")) {
