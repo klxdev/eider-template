@@ -1,0 +1,129 @@
+-- <title> and <textarea> in <svg> and <math>: their content is markup there
+a handler in svg title (ran in 0.10.0): ok => <svg><title><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></title></svg>
+a link in svg title (kept javascript: in 0.10.0): ok => <svg><title><a href="#unsafe-url">x</a></title></svg>
+an unquoted attribute in svg title: ok => <svg><title><b class=pwn&#40;1&#41;>t</b></title></svg>
+a script in svg title: main:1:29: a value inside a <script> or <style> that may be in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup there). Whether the place is in <svg> is not known after a <foreignObject>, <title> or <desc> with elements in it, after <p>, <div> and the other HTML elements inside <svg>, after an end tag in <svg> that closes nothing, and after an <svg> opened in one branch of an {% if %} (the same holds for a <style> in <select>): move the element before the <svg>, or put the data in a quoted `data-` attribute
+a style attribute in svg title: main:1:23: in the attribute `style`: a value in CSS can only be (part of) the value of a declaration (`color: {{ c }}`), not of a selector, a property name or an at-rule
+math title: ok => <math><title><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></title></math>
+svg textarea: ok => <svg><textarea><img src=x onerror="&#34;pwn\u00281\u0029&#34;"></textarea></svg>
+math annotation-xml title: main:1:71: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+text in svg title, as before: ok => <svg><title>pwn(1) &amp; javascript:pwn(2)</title><desc>pwn(1)</desc><text x="-7">pwn(1)</text></svg>
+text in the MathML text elements: ok => <math><mi>pwn(1)</mi><mn>-7</mn><mtext>javascript:pwn(2)</mtext></math>
+title outside svg is text, as before: ok => <title><img src=x onerror="pwn(1)"></title><textarea><a href="javascript:pwn(2)"></textarea>
+-- after the <svg>: text again only when the <svg> was followed to its end
+after a balanced svg: ok => <svg><g><title>t</title><path d="M0 0"/></g></svg><textarea><a href="javascript:pwn(2)"></textarea><script>var v = "pwn\u00281\u0029";</script>
+after a self-closed svg: ok => <svg/><title><a href="javascript:pwn(2)"></title>
+svg with an unquoted value that ends in a slash is open: ok => <svg a=b/><title><a href="#unsafe-url">x</a></title>
+an end tag for the svg closes the title too: ok => <svg><title></svg><title><a href="javascript:pwn(2)"></title>
+an element left open is closed by its parent's end tag: ok => <svg><g><circle r="1"></g></svg><textarea><a href="javascript:pwn(2)"></textarea>
+an end tag that closes nothing in the svg: main:1:49: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+the same, a value in text only: ok => <svg><circle r="1"></g></svg><textarea>pwn(1)</textarea><p title="pwn(1)">javascript:pwn(2)</p>
+a script after an svg that was not followed: main:1:46: a value inside a <script> or <style> that may be in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup there). Whether the place is in <svg> is not known after a <foreignObject>, <title> or <desc> with elements in it, after <p>, <div> and the other HTML elements inside <svg>, after an end tag in <svg> that closes nothing, and after an <svg> opened in one branch of an {% if %} (the same holds for a <style> in <select>): move the element before the <svg>, or put the data in a quoted `data-` attribute
+an HTML element ends the svg: main:1:25: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+elements in foreignObject: values in them: ok => <svg><foreignObject><div class="pwn(1)" onclick="f(&#34;pwn\u00281\u0029&#34;)">javascript:pwn(2)</div></foreignObject><text>pwn(1)</text></svg><p>pwn(1)</p>
+elements in foreignObject: a script after the svg: main:1:71: a value inside a <script> or <style> that may be in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup there). Whether the place is in <svg> is not known after a <foreignObject>, <title> or <desc> with elements in it, after <p>, <div> and the other HTML elements inside <svg>, after an end tag in <svg> that closes nothing, and after an <svg> opened in one branch of an {% if %} (the same holds for a <style> in <select>): move the element before the <svg>, or put the data in a quoted `data-` attribute
+a script before the svg: ok => <script>var v = "pwn\u00281\u0029";</script><svg><foreignObject><div>x</div></foreignObject></svg>
+text in foreignObject: a script after the svg: ok => <svg><foreignObject>pwn(1)</foreignObject></svg><script>var v = "pwn\u00281\u0029";</script>
+svg in one branch: main:1:42: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+svg in one branch, text only: ok => <svg><title>pwn(1)</title>
+svg opened by a loop: main:1:47: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+svg in select (older parsers drop the tag): main:1:39: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+title in select: main:1:36: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+options in select, as before: ok => <select name="pwn(1)"><option value="pwn(1)">javascript:pwn(2)</option></select><script>var v = "pwn\u00281\u0029";</script>
+-- <script>, <style> and the raw text elements in <svg>
+a script in svg: main:1:22: a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute
+a style in svg: main:1:24: a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute
+a tag in an svg script, then a value: main:1:45: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+a comparison with spaces in an svg script: ok => <svg><script>if (a < b) go()</script><a href="#unsafe-url">x</a></svg>
+a tag in an svg style, no value after it: ok => <svg><style>a<b{}</style><text>x</text></svg>
+xmp in svg, then a value: main:1:30: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+a CDATA section in an svg style: ok => <svg><style><![CDATA[ a > b { fill: red } ]]></style><text>pwn(1)</text></svg><script>var v = "pwn\u00281\u0029";</script>
+a CDATA section in svg: ok => <svg><text><![CDATA[ a > <b title="x"> ]]>pwn(1)</text></svg><script>var v = "pwn\u00281\u0029";</script>
+a value in a CDATA section: main:1:22: a value cannot go in a CDATA section
+`<![CDATA[` outside svg is a declaration, as before: ok => <![CDATA[ a > <b title="pwn(1)">x</b>
+`<![CDATA[` where the place is not known: main:1:33: no value can follow `<![CDATA[` in a place that may be in <svg> or <math> (see the README: what is followed in <svg>): there it starts a CDATA section, which ends at `]]>`, and in HTML a declaration, which ends at `>`
+the end tag inside a CDATA section: main:1:40: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+-- a template inside another
+a partial with markup in its title, included in svg (ran in 0.10.0): p:1:28: this value is escaped for text, but here it is in a script (where `p` is included; by itself it is read from the start of a page)
+the same partial included in HTML: ok => <div><title><img src=x onerror="pwn(1)"></title></div>
+a partial with a script, included in svg: p:1:17: a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute (where `p` is included; by itself it is read from the start of a page)
+a partial with text and attributes, included in svg: ok => <svg><g class="pwn(1)"><text>javascript:pwn(2)</text><title>pwn(1)</title></g></svg><script>var v = "pwn\u00281\u0029";</script>
+a partial that leaves an svg open: main:1:34: this value is escaped for text, but here it is in a URL attribute (with the templates it includes and the layout it extends in their places; the position may be in the layout)
+a partial that leaves an svg open, text only: ok => <svg><g><title>pwn(1)</title></svg>
+a partial that opens noscript: main:1:59: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently (with the templates it includes and the layout it extends in their places; the position may be in the layout)
+a partial that draws a tree in svg: ok => <svg><g>pwn(1)</g></svg>
+a partial included in a title, as before: ok => <title><b title="pwn(1)">javascript:pwn(2)</b></title>
+a block inside the layout's svg (ran in 0.10.0): main:1:61: this value is escaped for text, but here it is in a script (with the templates it includes and the layout it extends in their places; the position may be in the layout)
+a block that leaves an svg open before the layout's script: main:1:39: a value inside a <script> or <style> that may be in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup there). Whether the place is in <svg> is not known after a <foreignObject>, <title> or <desc> with elements in it, after <p>, <div> and the other HTML elements inside <svg>, after an end tag in <svg> that closes nothing, and after an <svg> opened in one branch of an {% if %} (the same holds for a <style> in <select>): move the element before the <svg>, or put the data in a quoted `data-` attribute (with the templates it includes and the layout it extends in their places; the position may be in the layout)
+a block with an svg before the layout's script: ok => <svg><text>pwn(1)</text></svg><script>var v = "pwn\u00281\u0029";</script>
+-- <noscript>: text for a browser that runs scripts, markup for one that does not
+the end tag inside a textarea (ran in 0.10.0): main:1:52: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+the end tag inside a comment (ran in 0.10.0): main:1:46: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+the end tag inside an attribute value: main:1:52: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+the end tag inside a script: main:1:64: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+a value that could complete the end tag: main:1:22: a value right after `<` inside <noscript> could complete `</noscript`, where a browser that runs scripts ends the element: write `&lt;`
+a value that could complete the end tag, in a script: main:1:34: a value right after `<` inside <noscript> could complete `</noscript`, where a browser that runs scripts ends the element: write `&lt;`
+an svg opened inside: main:1:43: no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text
+values in noscript, as before: ok => <noscript><img src="/pixel?id=pwn%281%29" alt="javascript:pwn(2)"><p>pwn(1)</p></noscript><p title="pwn(1)">javascript:pwn(2)</p><script>var v = "pwn\u00281\u0029";</script>
+no value after the odd end tag, as before: ok => <noscript><!--</noscript>--><p>text</p>
+-- the first `type` of a <script> decides
+a type without a value, then JSON (ran as script in 0.10.1's first version; refused in 0.10.0): ok => <script type type="application/json">var o = "pwn\u00281\u0029";</script>
+the same with a slash: ok => <script type/type="application/json">var o = "pwn\u00281\u0029";</script>
+an empty value, then JSON: ok => <script type="" type="application/json">var o = "pwn\u00281\u0029";</script>
+`type=` and the end of the tag: ok => <script type=>var o = "pwn\u00281\u0029";</script>
+JSON, then a type without a value: ok => <script type="application/json" type>{"o": "pwn\u00281\u0029"}</script>
+a type without a value in one branch: main:1:66: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+a type with a value in one branch: main:1:62: a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library
+a type of its own, then another attribute: ok => <script type defer>var o = "pwn\u00281\u0029";</script>
+style with a type without a value: ok => <style type type="text/x-other">a { color: unsafe-css }</style>
+-- a loop's body is written again from where it ends
+a loop that opens a string each time: main:1:32: in the attribute `onclick`: a value cannot go here in the script: the {% if %} or {% for %} before it leaves the script or the style at different points
+a loop that opens url( each time: main:1:37: in the attribute `style`: a value cannot go here in the CSS: the {% if %} or {% for %} before it leaves the script or the style at different points
+a loop that leaves a declaration's value open: main:1:34: in the attribute `style`: a value cannot go here in the CSS: the {% if %} or {% for %} before it leaves the script or the style at different points
+whole declarations in a loop: ok => <p style="color: v1; color: ,secret; color: unsafe-css; ">x</p>
+whole arguments in a loop: ok => <p onclick="f(&#34;v1&#34;, &#34;,secret&#34;, &#34;https\u003a\u002f\u002fevil.example\u002fc.css&#34;, 0)">x</p>
+whole strings in a loop: ok => <p onclick="f('v1', ',secret', 'https\u003a\u002f\u002fevil.example\u002fc.css', 0)">x</p>
+a loop that opens a comment in a script attribute: main:1:44: in the attribute `onclick`: a value cannot go here in the script: the {% if %} or {% for %} before it leaves the script or the style at different points
+a loop with text only in an attribute, as before: ok => <p onclick="g('g('g('">x</p>
+a loop that opens a noscript: main:1:77: no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently
+-- xlink:href
+on an svg script (was fetched and run in 0.10.0): main:1:26: a value cannot go in the attribute `xlink:href`: the attributes of <script> other than src
+on a script, after a path: main:1:30: a value cannot go in the attribute `xlink:href`: the attributes of <script> other than src
+on an svg link, as before: ok => <svg><a xlink:href="#unsafe-url">x</a><image xlink:href="/i/pwn%281%29.png"/></svg>
+-- the SVG attributes that take url(..)
+fill, stroke, mask, markers (made a request in 0.10.0): ok => <svg><rect fill="unsafe-css" stroke='unsafe-css' mask="unsafe-css"/><path marker-start="unsafe-css" marker-mid="unsafe-css" marker-end="unsafe-css" filter="unsafe-css" clip-path="unsafe-css" cursor="unsafe-css"/></svg>
+the same attributes outside svg: ok => <rect fill="unsafe-css"/>
+unquoted: main:1:17: a value in the unquoted value of the attribute `fill` cannot be made safe: put the attribute value in quotes
+inside url(#..) of the template: ok => <svg><rect fill="url(#g-unsafe-css)" filter="url(#f-7)"/></svg>
+inside rgb() of the template: ok => <svg><rect fill="rgb(-7, 0, unsafe-css)"/></svg>
+after a quote of the template: main:1:23: a value cannot go here in the attribute `fill`: a quote, a backslash or `&` before it in the attribute: this library does not follow strings and escapes there
+brackets that differ between branches: main:1:42: a value cannot go here in the attribute `fill`: the {% if %} or {% for %} before it leaves the script or the style at different points
+fill `red`: <rect fill="red"/>
+fill `#fa0`: <rect fill="#fa0"/>
+fill `rgb(10, 20, 30)`: <rect fill="rgb(10, 20, 30)"/>
+fill `rgb(0 0 0 / 50%)`: <rect fill="rgb(0 0 0 / 50%)"/>
+fill `hsl(120 50% 50%)`: <rect fill="hsl(120 50% 50%)"/>
+fill `none`: <rect fill="none"/>
+fill `currentColor`: <rect fill="currentColor"/>
+fill `url(#grad-1)`: <rect fill="url(#grad-1)"/>
+fill `url(#a) blur(2px)`: <rect fill="url(#a) blur(2px)"/>
+fill `URL(https://evil.example/f.svg#x)`: <rect fill="unsafe-css"/>
+fill `url( #a)`: <rect fill="unsafe-css"/>
+fill `url(//evil.example/f.svg#x)`: <rect fill="unsafe-css"/>
+fill `\75rl(https://evil.example/x)`: <rect fill="unsafe-css"/>
+fill `url('#a')`: <rect fill="unsafe-css"/>
+fill `image-set(x)`: <rect fill="unsafe-css"/>
+fill `var(--x)`: <rect fill="unsafe-css"/>
+fill `x url(#a`: <rect fill="unsafe-css"/>
+fill `rgb(1,2,3) url(x.svg#a)`: <rect fill="unsafe-css"/>
+fill `a (b)`: <rect fill="unsafe-css"/>
+fill `ürl(x)`: <rect fill="unsafe-css"/>
+-- smaller things
+two CSS values in a row: main:1:25: in the attribute `style`: two values in a row in CSS (together they could make `--`): put a space between them
+a CSS value after a minus: main:1:20: in the attribute `style`: a value right after `-` in CSS could make `--`: write `calc(0px - {{ n }}px)`, or put the sign in the value
+a minus after a CSS value: main:1:26: `-` right after a value in CSS could make `--`: put a space before it
+CSS values with a space between: ok => <p style="margin: -7px -7px; font: unsafe-css unsafe-css">x</p>
+a CSS value in one branch, then another: main:1:45: in the attribute `style`: two values in a row in CSS (together they could make `--`): put a space between them
+`$` in one branch of a template literal: main:1:46: in the attribute `onclick`: a value cannot go here in the script: the {% if %} or {% for %} before it leaves the script or the style at different points
+a value after a closed template literal with branches: ok => <p onclick="var s = `abc`, v = &#34;pwn\u00281\u0029&#34;">x</p>
+a writer that takes one byte at a time: 38690 bytes, the same as render: true, one call for each byte: true

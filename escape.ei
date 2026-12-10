@@ -234,6 +234,52 @@ pub fn css_value_is_safe(s: List[u8]) -> bool {
     true
 }
 
+fn paint_fn(name: List[u8]) -> bool {
+    let names = List["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "calc", "min", "max", "clamp", "blur", "brightness", "contrast", "drop-shadow", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia", "inset", "circle", "ellipse", "polygon"]
+    for n in names {
+        if name == n.bytes() { return true }
+    }
+    false
+}
+
+/// Whether `s` can be the value of an SVG presentation attribute that takes a paint, a filter
+/// or a reference (`fill`, `stroke`, `filter`, `clip-path`, `mask`, `marker-start`, `cursor`):
+/// a colour, a keyword, numbers, one of the colour, filter and shape functions, or `url(#id)`,
+/// a reference into the same document. Any other `url(..)` would load what it names; other
+/// functions, quotes and backslashes (which can spell `url`) are not accepted either.
+pub fn paint_is_safe(s: List[u8]) -> bool {
+    let n = s.len()
+    let mut i: usize = 0
+    while i < n {
+        let b = s[i]
+        if b == 40 {
+            let mut j = i
+            while j > 0 && (is_alnum(s[j - 1]) || s[j - 1] == 45 || s[j - 1] == 95) { j -= 1 }
+            let mut name: List[u8] = List.new()
+            for k in j..i { name.push(if s[k] >= 65 && s[k] <= 90 { s[k] + 32 } else { s[k] }) }
+            if j > 0 && s[j - 1] >= 128 { return false }
+            if name == "url".bytes() {
+                let mut k = i + 1
+                if k >= n || s[k] != 35 { return false }
+                k += 1
+                while k < n && s[k] != 41 {
+                    if !(is_alnum(s[k]) || s[k] == 45 || s[k] == 95 || s[k] == 46) { return false }
+                    k += 1
+                }
+                if k >= n { return false }
+                i = k + 1
+                continue
+            }
+            if !paint_fn(name) { return false }
+        } else {
+            let ok = is_alnum(b) || b == 32 || b == 35 || b == 37 || b == 46 || b == 44 || b == 45 || b == 43 || b == 95 || b == 47 || b == 41 || b >= 128
+            if !ok { return false }
+        }
+        i += 1
+    }
+    true
+}
+
 /// `s` itself when `css_value_is_safe`, else None.
 pub fn css_value(s: String) -> Option[String] {
     if css_value_is_safe(s.bytes()) { Some(s) } else { None }

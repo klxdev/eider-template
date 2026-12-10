@@ -1,0 +1,206 @@
+// The document around a value: how a browser reads the same bytes depends on where they are.
+// In <svg> and <math> the content of <title>, <textarea>, <script>, <style> and the other raw
+// text elements is markup; in <noscript> a browser that runs scripts sees one piece of text;
+// the first `type` of a <script> decides what it holds; a loop's body is written again from
+// where it ends. Each section first shows the page that was wrong (0.10.0 wrote hostile data
+// into these as if the place were harmless), then the neighbouring cases. A line is one
+// template: `ok` means it parsed; text after `=>` is what it renders with the hostile data
+// below; anything else is the error.
+//
+// What the lines prove: a value is either refused, or written with the escaping of the place
+// a browser really reads it in (an `onerror` in <svg><title> is a script: the value is a JSON
+// string; `fill` gets `unsafe-css` for a `url(..)`), and a template that 0.10.0 parsed and
+// that has no value in a place that is read differently still parses.
+
+import template
+import std.stream
+import std.time
+
+@[derive(TemplateData)]
+type D = { a: String, u: String, c: String, n: i64, l: List[String], on: bool }
+
+fn data() -> D {
+    D(String.from("pwn(1)"), String.from("javascript:pwn(2)"), String.from("url(https://evil.example/p.svg#x)"), -7,
+      List[String.from("v1"), String.from(",secret"), String.from("https://evil.example/c.css")], true)
+}
+
+fn show(label: str, r: Result[template.Set, template.Error]) uses io {
+    match r {
+        Ok(set) => {
+            match set.render("main", data()) {
+                Ok(out) => print("{label}: ok => {out}")
+                Err(e) => print("{label}: render: {template.error_text(e)}")
+            }
+        }
+        Err(e) => print("{label}: {template.error_text(e)}")
+    }
+}
+
+fn t(label: str, src: str) uses io {
+    show(label, template.compile(List[template.source("main", src)]))
+}
+
+fn t2(label: str, main: str, part: str) uses io {
+    show(label, template.compile(List[template.source("main", main), template.source("p", part)]))
+}
+
+fn t3(label: str, main: str, part: str, base: str) uses io {
+    show(label, template.compile(List[template.source("main", main), template.source("p", part), template.source("base", base)]))
+}
+
+type Drip = { got: List[u8], calls: usize }
+
+impl stream.Writer for Drip {
+    fn write(inout self, data: List[u8]) -> Result[usize, stream.Error] {
+        self.calls += 1
+        if data.len() == 0 { return Ok(0) }
+        self.got.push(data[0])
+        Ok(1)
+    }
+    fn write_by(inout self, data: List[u8], dl: time.Deadline) -> Result[usize, stream.Error] { self.write(data) }
+    fn flush(inout self) -> Result[(), stream.Error] { Ok(()) }
+    fn flush_by(inout self, dl: time.Deadline) -> Result[(), stream.Error] { Ok(()) }
+}
+
+fn main() uses io {
+    print("-- <title> and <textarea> in <svg> and <math>: their content is markup there")
+    t("a handler in svg title (ran in 0.10.0)", r#"<svg><title><img src=x onerror="{{ a }}"></title></svg>"#)
+    t("a link in svg title (kept javascript: in 0.10.0)", r#"<svg><title><a href="{{ u }}">x</a></title></svg>"#)
+    t("an unquoted attribute in svg title", r#"<svg><title><b class={{ a }}>t</b></title></svg>"#)
+    t("a script in svg title", r#"<svg><title><script>var v = {{ a }};</script></title></svg>"#)
+    t("a style attribute in svg title", r#"<svg><title><p style="{{ a }}">t</p></title></svg>"#)
+    t("math title", r#"<math><title><img src=x onerror="{{ a }}"></title></math>"#)
+    t("svg textarea", r#"<svg><textarea><img src=x onerror="{{ a }}"></textarea></svg>"#)
+    t("math annotation-xml title", r#"<math><annotation-xml encoding="text/html"><title><img src=x onerror="{{ a }}"></title></annotation-xml></math>"#)
+    t("text in svg title, as before", r#"<svg><title>{{ a }} &amp; {{ u }}</title><desc>{{ a }}</desc><text x="{{ n }}">{{ a }}</text></svg>"#)
+    t("text in the MathML text elements", r#"<math><mi>{{ a }}</mi><mn>{{ n }}</mn><mtext>{{ u }}</mtext></math>"#)
+    t("title outside svg is text, as before", r#"<title><img src=x onerror="{{ a }}"></title><textarea><a href="{{ u }}"></textarea>"#)
+
+    print("-- after the <svg>: text again only when the <svg> was followed to its end")
+    t("after a balanced svg", r#"<svg><g><title>t</title><path d="M0 0"/></g></svg><textarea><a href="{{ u }}"></textarea><script>var v = {{ a }};</script>"#)
+    t("after a self-closed svg", r#"<svg/><title><a href="{{ u }}"></title>"#)
+    t("svg with an unquoted value that ends in a slash is open", r#"<svg a=b/><title><a href="{{ u }}">x</a></title>"#)
+    t("an end tag for the svg closes the title too", r#"<svg><title></svg><title><a href="{{ u }}"></title>"#)
+    t("an element left open is closed by its parent's end tag", r#"<svg><g><circle r="1"></g></svg><textarea><a href="{{ u }}"></textarea>"#)
+    t("an end tag that closes nothing in the svg", r#"<svg><circle r="1"></g></svg><textarea><a href="{{ u }}"></textarea>"#)
+    t("the same, a value in text only", r#"<svg><circle r="1"></g></svg><textarea>{{ a }}</textarea><p title="{{ a }}">{{ u }}</p>"#)
+    t("a script after an svg that was not followed", r#"<svg><circle r="1"></g></svg><script>var v = {{ a }};</script>"#)
+    t("an HTML element ends the svg", r#"<svg><p><title><a href="{{ u }}">x</a></title>"#)
+    t("elements in foreignObject: values in them", r#"<svg><foreignObject><div class="{{ a }}" onclick="f({{ a }})">{{ u }}</div></foreignObject><text>{{ a }}</text></svg><p>{{ a }}</p>"#)
+    t("elements in foreignObject: a script after the svg", r#"<svg><foreignObject><div>x</div></foreignObject></svg><script>var v = {{ a }};</script>"#)
+    t("a script before the svg", r#"<script>var v = {{ a }};</script><svg><foreignObject><div>x</div></foreignObject></svg>"#)
+    t("text in foreignObject: a script after the svg", r#"<svg><foreignObject>{{ a }}</foreignObject></svg><script>var v = {{ a }};</script>"#)
+    t("svg in one branch", r#"{% if on %}<svg>{% end %}<title><a href="{{ u }}">x</a></title>"#)
+    t("svg in one branch, text only", r#"{% if on %}<svg>{% end %}<title>{{ a }}</title>"#)
+    t("svg opened by a loop", r#"{% for x in l %}<svg>{% end %}<title><a href="{{ u }}">x</a></title>"#)
+    t("svg in select (older parsers drop the tag)", r#"<select><svg></select><title><a href="{{ u }}">x</a></title>"#)
+    t("title in select", r#"<select><title><img src=x onerror="{{ a }}"></title></select>"#)
+    t("options in select, as before", r#"<select name="{{ a }}"><option value="{{ a }}">{{ u }}</option></select><script>var v = {{ a }};</script>"#)
+
+    print("-- <script>, <style> and the raw text elements in <svg>")
+    t("a script in svg", r#"<svg><script>var v = {{ a }};</script></svg>"#)
+    t("a style in svg", r#"<svg><style>a { color: {{ a }} }</style></svg>"#)
+    t("a tag in an svg script, then a value", r#"<svg><script>if (a<b) go()</script><a href="{{ u }}">x</a></svg>"#)
+    t("a comparison with spaces in an svg script", r#"<svg><script>if (a < b) go()</script><a href="{{ u }}">x</a></svg>"#)
+    t("a tag in an svg style, no value after it", r#"<svg><style>a<b{}</style><text>x</text></svg>"#)
+    t("xmp in svg, then a value", r#"<svg><xmp><p title="</xmp><b>{{ a }}</b>"></svg>"#)
+    t("a CDATA section in an svg style", r#"<svg><style><![CDATA[ a > b { fill: red } ]]></style><text>{{ a }}</text></svg><script>var v = {{ a }};</script>"#)
+    t("a CDATA section in svg", r#"<svg><text><![CDATA[ a > <b title="x"> ]]>{{ a }}</text></svg><script>var v = {{ a }};</script>"#)
+    t("a value in a CDATA section", r#"<svg><text><![CDATA[ {{ a }} ]]></text></svg>"#)
+    t("`<![CDATA[` outside svg is a declaration, as before", r#"<![CDATA[ a > <b title="{{ a }}">x</b>"#)
+    t("`<![CDATA[` where the place is not known", r#"<svg><p><![CDATA[ a > <b title="{{ a }}">x</b>"#)
+    t("the end tag inside a CDATA section", r#"<svg><style><![CDATA[ </style><a href="{{ u }}">x</a> ]]></style></svg>"#)
+
+    print("-- a template inside another")
+    t2("a partial with markup in its title, included in svg (ran in 0.10.0)", r#"<svg>{% include "p" %}</svg>"#, r#"<title><img src=x onerror="{{ a }}"></title>"#)
+    t2("the same partial included in HTML", r#"<div>{% include "p" %}</div>"#, r#"<title><img src=x onerror="{{ a }}"></title>"#)
+    t2("a partial with a script, included in svg", r#"<svg>{% include "p" %}</svg>"#, r#"<script>var v = {{ a }};</script>"#)
+    t2("a partial with text and attributes, included in svg", r#"<svg>{% include "p" %}</svg><script>var v = {{ a }};</script>"#, r#"<g class="{{ a }}"><text>{{ u }}</text><title>{{ a }}</title></g>"#)
+    t2("a partial that leaves an svg open", r#"{% include "p" %}<title><a href="{{ u }}">x</a></title>"#, r#"<svg><g>"#)
+    t2("a partial that leaves an svg open, text only", r#"{% include "p" %}<title>{{ a }}</title></svg>"#, r#"<svg><g>"#)
+    t2("a partial that opens noscript", r#"{% include "p" %}<textarea></noscript><img src=x onerror="{{ a }}"></textarea>"#, r#"<noscript>"#)
+    t2("a partial that draws a tree in svg", r#"<svg>{% include "p" %}</svg>"#, r#"<g>{{ a }}{% for x in l %}{% if on %}{% else %}{% include "p" %}{% end %}{% end %}</g>"#)
+    t2("a partial included in a title, as before", r#"<title>{% include "p" %}</title>"#, r#"<b title="{{ a }}">{{ u }}</b>"#)
+    t3("a block inside the layout's svg (ran in 0.10.0)", r#"{% extends "base" %}{% block b %}<title><img src=x onerror="{{ a }}"></title>{% end %}"#, "", r#"<svg>{% block b %}{% end %}</svg>"#)
+    t3("a block that leaves an svg open before the layout's script", r#"{% extends "base" %}{% block b %}<svg><p>{% end %}"#, "", r#"{% block b %}{% end %}<script>var v = {{ a }};</script>"#)
+    t3("a block with an svg before the layout's script", r#"{% extends "base" %}{% block b %}<svg><text>{{ a }}</text></svg>{% end %}"#, "", r#"{% block b %}{% end %}<script>var v = {{ a }};</script>"#)
+
+    print("-- <noscript>: text for a browser that runs scripts, markup for one that does not")
+    t("the end tag inside a textarea (ran in 0.10.0)", r#"<noscript><textarea></noscript><img src=x onerror="{{ a }}"></textarea>"#)
+    t("the end tag inside a comment (ran in 0.10.0)", r#"<noscript><!--</noscript><img src=x onerror="{{ a }}">-->"#)
+    t("the end tag inside an attribute value", r#"<noscript><p title="</noscript><img src=x onerror='{{ a }}'>">x</p>"#)
+    t("the end tag inside a script", r#"<noscript><script>var s = "</noscript>";</script></noscript><p>{{ a }}</p>"#)
+    t("a value that could complete the end tag", r#"<noscript><p title="<{{ a }}">x</p></noscript>"#)
+    t("a value that could complete the end tag, in a script", r#"<noscript><script>var s = "</nosc{{ a }}";</script></noscript>"#)
+    t("an svg opened inside", r#"<noscript><svg></noscript><title><a href="{{ u }}">x</a></title>"#)
+    t("values in noscript, as before", r#"<noscript><img src="/pixel?id={{ a }}" alt="{{ u }}"><p>{{ a }}</p></noscript><p title="{{ a }}">{{ u }}</p><script>var v = {{ a }};</script>"#)
+    t("no value after the odd end tag, as before", r#"<noscript><!--</noscript>--><p>text</p>"#)
+
+    print("-- the first `type` of a <script> decides")
+    t("a type without a value, then JSON (ran as script in 0.10.1's first version; refused in 0.10.0)", r#"<script type type="application/json">var o = {{ a }};</script>"#)
+    t("the same with a slash", r#"<script type/type="application/json">var o = "{{ a }}";</script>"#)
+    t("an empty value, then JSON", r#"<script type="" type="application/json">var o = {{ a }};</script>"#)
+    t("`type=` and the end of the tag", r#"<script type=>var o = {{ a }};</script>"#)
+    t("JSON, then a type without a value", r#"<script type="application/json" type>{"o": {{ a }}}</script>"#)
+    t("a type without a value in one branch", r#"<script {% if on %}type {% end %}type="application/json">var o = {{ a }};</script>"#)
+    t("a type with a value in one branch", r#"<script type {% if on %}="application/json"{% end %}>var o = {{ a }};</script>"#)
+    t("a type of its own, then another attribute", r#"<script type defer>var o = {{ a }};</script>"#)
+    t("style with a type without a value", r#"<style type type="text/x-other">a { color: {{ a }} }</style>"#)
+
+    print("-- a loop's body is written again from where it ends")
+    t("a loop that opens a string each time", r#"<p onclick="f({% for x in l %}'{{ x }}{% end %})">x</p>"#)
+    t("a loop that opens url( each time", r#"<p style="content: {% for x in l %}'{{ x }}'{% if loop.last %}){% else %} url({% end %}{% end %}">x</p>"#)
+    t("a loop that leaves a declaration's value open", r#"<p style="{% for x in l %}color: {{ x }}{% end %}">x</p>"#)
+    t("whole declarations in a loop", r#"<p style="{% for x in l %}color: {{ x }}; {% end %}">x</p>"#)
+    t("whole arguments in a loop", r#"<p onclick="f({% for x in l %}{{ x }}, {% end %}0)">x</p>"#)
+    t("whole strings in a loop", r#"<p onclick="f({% for x in l %}'{{ x }}', {% end %}0)">x</p>"#)
+    t("a loop that opens a comment in a script attribute", r#"<p onclick="{% for x in l %}/* {% end %} g({{ a }})">x</p>"#)
+    t("a loop with text only in an attribute, as before", r#"<p onclick="{% for x in l %}g('{% end %}">x</p>"#)
+    t("a loop that opens a noscript", r#"{% for x in l %}<noscript>{% end %}<textarea></noscript><img src=x onerror="{{ a }}"></textarea>"#)
+
+    print("-- xlink:href")
+    t("on an svg script (was fetched and run in 0.10.0)", r#"<svg><script xlink:href="{{ u }}"></script></svg>"#)
+    t("on a script, after a path", r#"<svg><script xlink:href="/js/{{ a }}.js"></script></svg>"#)
+    t("on an svg link, as before", r#"<svg><a xlink:href="{{ u }}">x</a><image xlink:href="/i/{{ a }}.png"/></svg>"#)
+
+    print("-- the SVG attributes that take url(..)")
+    t("fill, stroke, mask, markers (made a request in 0.10.0)", r#"<svg><rect fill="{{ c }}" stroke='{{ c }}' mask="{{ c }}"/><path marker-start="{{ c }}" marker-mid="{{ c }}" marker-end="{{ c }}" filter="{{ c }}" clip-path="{{ c }}" cursor="{{ c }}"/></svg>"#)
+    t("the same attributes outside svg", r#"<rect fill="{{ c }}"/>"#)
+    t("unquoted", r#"<svg><rect fill={{ c }}/></svg>"#)
+    t("inside url(#..) of the template", r#"<svg><rect fill="url(#g-{{ a }})" filter="url(#f{{ n }})"/></svg>"#)
+    t("inside rgb() of the template", r#"<svg><rect fill="rgb({{ n }}, 0, {{ a }})"/></svg>"#)
+    t("after a quote of the template", r#"<svg><rect fill="url('{{ a }}')"/></svg>"#)
+    t("brackets that differ between branches", r#"<svg><rect fill="{% if on %}url({% end %}{{ a }})"/></svg>"#)
+    let paints = ["red", "#fa0", "rgb(10, 20, 30)", "rgb(0 0 0 / 50%)", "hsl(120 50% 50%)", "none", "currentColor", "url(#grad-1)", "url(#a) blur(2px)", "URL(https://evil.example/f.svg#x)", "url( #a)", "url(//evil.example/f.svg#x)", "\\75rl(https://evil.example/x)", "url('#a')", "image-set(x)", "var(--x)", "x url(#a", "rgb(1,2,3) url(x.svg#a)", "a (b)", "\u{fc}rl(x)"]
+    let paint = template.must_parse(r#"<rect fill="{{ . }}"/>"#)
+    for p in paints {
+        match paint.render(String.from(p)) {
+            Ok(out) => print("fill `{p}`: {out}")
+            Err(e) => print("fill `{p}`: {template.error_text(e)}")
+        }
+    }
+
+    print("-- smaller things")
+    t("two CSS values in a row", r#"<p style="color: {{ a }}{{ a }}">x</p>"#)
+    t("a CSS value after a minus", r#"<p style="margin: -{{ n }}px">x</p>"#)
+    t("a minus after a CSS value", r#"<p style="margin: {{ n }}-1px">x</p>"#)
+    t("CSS values with a space between", r#"<p style="margin: {{ n }}px {{ n }}px; font: {{ a }} {{ a }}">x</p>"#)
+    t("a CSS value in one branch, then another", r#"<p style="color: {% if on %}{{ a }}{% end %}{{ a }}">x</p>"#)
+    t("`$` in one branch of a template literal", r#"<p onclick="var s = `a{% if on %}${% end %}{ {{ a }} }`">x</p>"#)
+    t("a value after a closed template literal with branches", r#"<p onclick="var s = `a{% if on %}b{% end %}c`, v = {{ a }}">x</p>"#)
+    let big = template.must_parse(r#"{% for x in l %}{{ x }} 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 {% end %}"#)
+    let mut many: List[String] = List.new()
+    for i in 0..400 { many.push("item {i}") }
+    let whole = match big.render(D(String.from(""), String.from(""), String.from(""), 0, many.copy(), true)) {
+        Ok(s) => s
+        Err(_) => String.from("?")
+    }
+    let mut drip = Drip(List.new(), 0)
+    match big.render_to(D(String.from(""), String.from(""), String.from(""), 0, many, true), inout drip) {
+        Ok(_) => {
+            let same = drip.got == whole.bytes()
+            print("a writer that takes one byte at a time: {whole.len()} bytes, the same as render: {same}, one call for each byte: {drip.calls == whole.len()}")
+        }
+        Err(e) => print("a writer that takes one byte at a time: {template.error_text(e)}")
+    }
+}

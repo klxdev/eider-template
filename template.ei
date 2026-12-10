@@ -295,12 +295,14 @@ const CTX_JS_STR_ATTR: u8 = 14   // the script and style places again, inside a 
 const CTX_JS_VAL_ATTR: u8 = 15   // (an event handler, `style`): the result is then escaped as
 const CTX_CSS_STR_ATTR: u8 = 16  // an attribute value
 const CTX_CSS_VAL_ATTR: u8 = 17
+const CTX_PAINT: u8 = 18         // a value of `fill`, `stroke`, `filter` and the like: checked for `url(..)`
+const CTX_PAINT_ARG: u8 = 19     // the same inside brackets the template wrote (`url(#{{ id }})`)
 
 /// Whether the place takes a whole value as JSON (lists and records too).
 fn ctx_is_json(ctx: u8) -> bool { ctx == CTX_JS_VAL || ctx == CTX_JSON_VAL || ctx == CTX_JS_VAL_ATTR }
 
 /// The places that existed in 0.10.0 (their messages name "an attribute").
-fn ctx_is_old(ctx: u8) -> bool { ctx <= CTX_URL_PART }
+fn ctx_is_old(ctx: u8) -> bool { ctx <= CTX_URL_PART || ctx == CTX_PAINT || ctx == CTX_PAINT_ARG }
 
 type Node =
     | Lit(text: String)
@@ -345,6 +347,7 @@ const M_RCDATA: u8 = 14        // the content of title and textarea
 const M_STRICT: u8 = 15        // in a tag, after a conditional attribute: white space or `>` must follow
 const M_BANG: u8 = 16          // after `<!`
 const M_AFTER_UNQ: u8 = 17     // after a value that is a whole unquoted attribute value: white space or `>` must follow
+const M_CDATA: u8 = 18         // `<![CDATA[ .. ]]>` in <svg> or <math>
 
 // what kind of attribute a quoted value belongs to
 const AK_PLAIN: u8 = 0
@@ -354,6 +357,7 @@ const AK_REFUSED: u8 = 3
 const AK_META_CONTENT: u8 = 4
 const AK_JS: u8 = 5            // an event handler: its value is script
 const AK_CSS: u8 = 6           // `style`: its value is a list of CSS declarations
+const AK_PAINT: u8 = 7         // an SVG presentation attribute that takes `url(..)`: one CSS value
 
 // where a URL attribute's value is
 const PH_START: u8 = 0         // nothing yet
@@ -400,6 +404,7 @@ const W_REF: u8 = 5
 const W_BRANCH: u8 = 6
 const W_CSS: u8 = 7
 const W_HASH: u8 = 8
+const W_PAINT: u8 = 9
 
 // CSS: what an open `(` or `[` is
 const N_SAFE: u8 = 1           // a function whose arguments are numbers, lengths and colours
@@ -407,20 +412,19 @@ const N_OTHER: u8 = 2          // any other function
 const N_BRACKET: u8 = 3
 
 /// What the parser knows beyond the HTML: the language of a <script> or <style> (from its
-/// `type` attribute), whether it is inside <svg> or <math>, and where in the script or the
-/// style sheet it is. `lang`, `typed`, `bad` and `buf` are kept while a start tag is read,
+/// `type` attribute) and where in the script or the style sheet it is. `lang`, `typed`, `bad` and `buf` are kept while a start tag is read,
 /// `lang` also in the element's content; the fields from `s` on are the script and CSS
 /// places, kept in the content of a <script> or <style> and in the quoted value of an
 /// event-handler or `style` attribute.
 type Lex = {
-    lang: u8, typed: bool, bad: bool, buf: List[u8], foreign: u8,
+    lang: u8, typed: bool, bad: bool, buf: List[u8],
     s: u8, why: u8, prev: List[u8],
     braces: u8, nest: List[u8], pos: u8, at: bool, dyn: bool, val: bool,
     id: List[u8], idesc: bool, prop: List[u8], propesc: bool, badprop: bool, escseen: bool
 }
 
 fn lex0() -> Lex {
-    Lex(LANG_NONE, false, false, List.new(), 0, LX_CODE, 0, List.new(), 0, List.new(), 0, false, false, false, List.new(), false, List.new(), false, false, false)
+    Lex(LANG_NONE, false, false, List.new(), LX_CODE, 0, List.new(), 0, List.new(), 0, false, false, false, List.new(), false, List.new(), false, false, false)
 }
 
 /// The start of a script, of a style sheet (`braces` 0) or of a `style` attribute (`braces` 1:
@@ -457,16 +461,82 @@ fn poison(inout lx: Lex, why: u8) {
     lx.why = why
 }
 
-/// Where in the HTML the parser is. Two states are the same place only if they are equal.
-type State = { mode: u8, tag: List[u8], closing: bool, attr: List[u8], ak: u8, phase: u8, flags: u8, aux: List[u8], lx: Lex }
+// why the HTML can no longer be followed (`Env.lost`)
+const L_RAW: u8 = 1            // tags inside an element that is text in HTML and markup in <svg>
+const L_NOSCRIPT: u8 = 2       // `</noscript>` where it is not an end tag without scripting
+const L_CDATA: u8 = 3          // `<![CDATA[` where it may be a CDATA section
+const L_BRANCH: u8 = 4         // paths that differ in one of these
 
-fn text_state() -> State { State(M_TEXT, List.new(), false, List.new(), AK_PLAIN, PH_START, 0, List.new(), lex0()) }
+/// What the parser knows about the document around the place: things a browser's tree builder
+/// decides, which change how the same bytes are read.
+///
+/// `fs` is the stack of open elements since the outermost <svg> or <math> (lower-case names,
+/// each followed by a 0 byte), empty in HTML content; `unk` says that it is no longer known
+/// whether the place is in HTML or in foreign content (<svg>, <math>). There the content of
+/// <script>, <style>, <title>, <textarea> and the other raw text elements is markup, where in
+/// HTML it is text.
+/// `sel`: inside <select> (1; 2 when that can no longer be followed), where older parsers drop
+/// most tags, so the content of <title> or <style> is markup for them.
+/// `ns`: inside <noscript>, which is one piece of text for a browser that runs scripts and
+/// markup for one that does not; `nsm` is how much of `</noscript` the text ends with, `nst`
+/// whether that began in text.
+/// `sh` follows the content of a raw text element or of title/textarea as markup where it may
+/// be markup (0: not needed; 1 text, 2 after `<`, 3 after `</`, 4 in an end tag's name).
+/// `slash`: the tag so far ends with `/` (1; 2: in one path of two).
+/// `lost`: the two readings no longer agree on where tags are: no value is accepted until the
+/// template ends.
+type Env = { fs: List[u8], unk: bool, sel: u8, ns: bool, nsm: u8, nst: bool, sh: u8, slash: u8, lost: u8 }
+
+fn env0() -> Env { Env(List.new(), false, 0, false, 0, false, 0, 0, 0) }
+
+/// 0: HTML content; 1: inside <svg> or <math>, with `fs` the open elements; 2: not known.
+fn zone(e: Env) -> u8 { if e.unk { 2 } else if e.fs.len() > 0 { 1 } else { 0 } }
+
+fn merge_env(a: Env, b: Env) -> Env {
+    if a == b { return a }
+    let mut out = a.copy()
+    if a.fs != b.fs || a.unk != b.unk {
+        out.unk = true
+        out.fs = List.new()
+    }
+    out.sel = if a.sel == b.sel { a.sel } else { 2 }
+    out.ns = a.ns || b.ns
+    if a.nsm != b.nsm || a.nst != b.nst {
+        if a.nsm != 0 && b.nsm != 0 && a.nsm != b.nsm { out.lost = L_BRANCH }
+        out.nsm = if a.nsm > b.nsm { a.nsm } else { b.nsm }
+        out.nst = false
+    }
+    if a.sh != b.sh { out.lost = L_BRANCH }
+    if a.slash != b.slash { out.slash = 2 }
+    if a.lost != 0 || b.lost != 0 { out.lost = if a.lost != 0 { a.lost } else { b.lost } }
+    out
+}
+
+/// Where in the HTML the parser is. Two states are the same place only if they are equal.
+type State = { mode: u8, tag: List[u8], closing: bool, attr: List[u8], ak: u8, phase: u8, flags: u8, aux: List[u8], lx: Lex, env: Env }
+
+fn text_state() -> State { State(M_TEXT, List.new(), false, List.new(), AK_PLAIN, PH_START, 0, List.new(), lex0(), env0()) }
+
+/// Text again, in the same document.
+fn text_in(env: Env) -> State {
+    let mut st = text_state()
+    st.env = env
+    st
+}
 
 /// Whether `a` and `b` are the same place in the HTML (whatever they know about scripts and
 /// styles: `merge_lx` joins that).
 fn same(a: State, b: State) -> bool {
     a.mode == b.mode && a.tag == b.tag && a.closing == b.closing && a.attr == b.attr && a.ak == b.ak && a.phase == b.phase && a.flags == b.flags && a.aux == b.aux
 }
+
+fn ends_high(b: List[u8]) -> bool {
+    let n = b.len()
+    n > 0 && (b[n - 1] == 226 || (n > 1 && b[n - 2] == 226 && b[n - 1] == 128))
+}
+
+/// CSS: `prev` after a value outside a string.
+fn is_value_mark(b: List[u8]) -> bool { b.len() == 1 && b[0] == 1 }
 
 fn has_byte(b: List[u8], set: str) -> bool {
     for x in b {
@@ -501,8 +571,13 @@ fn merge_lx(a: Lex, b: Lex) -> Lex {
     y.dyn = false
     x.badprop = false
     y.badprop = false
-    let risky = a.prev != b.prev && (has_byte(a.prev, "-<!&") || has_byte(b.prev, "-<!&"))
+    // the last bytes decide what the next one means after `-`, `<`, `!`, `&`, `$` and inside
+    // the three bytes of a line separator
+    let risky = a.prev != b.prev && (has_byte(a.prev, "-<!&$") || has_byte(b.prev, "-<!&$") || ends_high(a.prev) || ends_high(b.prev))
     if x == y && !risky {
+        // CSS: a value came last in one of the paths
+        if a.prev != b.prev && (is_value_mark(a.prev) || is_value_mark(b.prev)) { x.prev.push(1) }
+        if a.prev == b.prev { x.prev = a.prev.copy() }
         // the same place; a name that the two paths spell differently is not known
         x.idesc = a.idesc || b.idesc || a.id != b.id
         if a.id == b.id { x.id = a.id.copy() }
@@ -514,7 +589,6 @@ fn merge_lx(a: Lex, b: Lex) -> Lex {
         return x
     }
     let mut out = lex0()
-    out.foreign = if a.foreign == b.foreign { a.foreign } else { 255 }
     out.lang = LANG_UNKNOWN
     out.typed = true
     out.bad = true
@@ -565,12 +639,13 @@ fn classify(tag: List[u8], attr: List[u8]) -> (u8, str) {
     if one_of(attr, List["srcset", "imagesrcset"]) { return (AK_REFUSED, "srcset holds several URLs, which this library does not check") }
     if is(attr, "srcdoc") { return (AK_REFUSED, "srcdoc holds a whole HTML document") }
     if is(attr, "ping") { return (AK_REFUSED, "ping holds several URLs, which this library does not check") }
+    // `xlink:href` is `href` under its older name: on an SVG <script> it names the script
+    if is(attr, "xlink:href") { return classify(tag, "href".bytes()) }
     let mut colon = false
     for b in attr {
         if b == 58 { colon = true }
     }
     if colon {
-        if is(attr, "xlink:href") { return (AK_URL, "") }
         if one_of(attr, List["xml:lang", "xlink:title"]) { return (AK_PLAIN, "") }
         return (AK_REFUSED, "an attribute with a namespace prefix (other than xlink:href, xlink:title, xml:lang)")
     }
@@ -600,6 +675,8 @@ fn classify(tag: List[u8], attr: List[u8]) -> (u8, str) {
     if one_of(attr, List["href", "action", "formaction", "poster", "cite", "background", "longdesc", "usemap", "icon", "profile", "lowsrc", "dynsrc"]) {
         return (AK_URL, "")
     }
+    // the SVG presentation attributes whose value can be `url(..)`, which loads what it names
+    if one_of(attr, List["fill", "stroke", "filter", "clip-path", "mask", "marker", "marker-start", "marker-mid", "marker-end", "cursor", "color-profile"]) { return (AK_PAINT, "") }
     (AK_PLAIN, "")
 }
 
@@ -785,6 +862,7 @@ fn poison_why(lx: Lex) -> str {
     if w == W_HTMLC { return "`-->` or `<!--` before it starts an HTML-like comment in a script" }
     if w == W_HASH { return "after a `#` in the code (a hashbang line or a private name) this library does not follow the script" }
     if w == W_REF { return "after an `&` that may be a character reference (the browser decodes those before it reads the script or the style) this library cannot follow the text: write the character itself" }
+    if w == W_PAINT { return "a quote, a backslash or `&` before it in the attribute: this library does not follow strings and escapes there" }
     if w == W_BRANCH { return "the {{% if %}} or {{% for %}} before it leaves the script or the style at different points" }
     "the CSS before it cannot be followed (an unbalanced bracket or brace, a line end in a string, an escaped function name, or a quote inside `url(`)"
 }
@@ -908,6 +986,7 @@ fn css_feed(inout lx: Lex, c: u8, attr: bool) -> Option[str] {
     let last: u8 = if lx.prev.len() > 0 { lx.prev[0] } else { 0 }
     lx.prev = List.new()
     lx.prev.push(c)
+    if last == 1 && c == 45 { return Some("`-` right after a value in CSS could make `--`: put a space before it") }
     if !attr && last == 38 && (is_alpha(c) || c == 35) {
         poison(inout lx, W_REF)
         return None
@@ -1028,11 +1107,16 @@ fn css_ctx(inout lx: Lex, attr: bool) -> Result[u8, String] {
     for k in lx.nest {
         if k != N_SAFE { return Err(String.from("a value inside this CSS function or bracket: outside a string, a value may only be inside rgb(), hsl(), calc() and the other functions that take numbers, lengths and colours")) }
     }
+    // a value is checked for `--` by itself: next to a `-` or to another value it could
+    // make one
+    if is(lx.prev, "-") { return Err(String.from("a value right after `-` in CSS could make `--`: write `calc(0px - {{{{ n }}}}px)`, or put the sign in the value")) }
+    if is_value_mark(lx.prev) { return Err(String.from("two values in a row in CSS (together they could make `--`): put a space between them")) }
     lx.dyn = true
     lx.val = true
     // a name the value is part of is not known
     lx.idesc = true
     lx.prev = List.new()
+    lx.prev.push(1)
     Ok(if attr { CTX_CSS_VAL_ATTR } else { CTX_CSS_VAL })
 }
 
@@ -1085,6 +1169,115 @@ fn end_value(inout st: State) {
     st.aux = List.new()
 }
 
+/// An attribute that ends without a value: for `type` that is the empty type.
+fn no_value(inout st: State) {
+    if !is_type_attr(st) { return }
+    st.lx.buf = List.new()
+    type_done(inout st)
+}
+
+fn is_breakout(t: List[u8]) -> bool {
+    one_of(t, List["b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var", "font"])
+}
+
+/// The elements of <svg> and <math> whose content is read as HTML again.
+fn is_integration(t: List[u8]) -> bool {
+    one_of(t, List["title", "desc", "foreignobject", "annotation-xml", "mi", "mo", "mn", "ms", "mtext"])
+}
+
+fn fs_top(fs: List[u8]) -> List[u8] {
+    let n = fs.len()
+    if n == 0 { return List.new() }
+    let mut a = n - 1
+    while a > 0 && fs[a - 1] != 0 { a -= 1 }
+    escape.sub(fs, a, n - 1)
+}
+
+/// Takes the innermost element named `tag` and everything in it off the stack; false when
+/// there is none.
+fn fs_pop_to(inout fs: List[u8], tag: List[u8]) -> bool {
+    let mut end = fs.len()
+    while end > 0 {
+        let mut a = end - 1
+        while a > 0 && fs[a - 1] != 0 { a -= 1 }
+        if escape.sub(fs, a, end - 1) == tag {
+            fs = escape.sub(fs, 0, a)
+            return true
+        }
+        end = a
+    }
+    false
+}
+
+fn set_unknown(inout env: Env) {
+    env.unk = true
+    env.fs = List.new()
+}
+
+/// What a start tag does to the document around the place (see `Env`). In <svg> and <math>
+/// a browser keeps a stack of open elements, and an end tag closes the innermost element of
+/// its name; elements such as <p> or <div> end the foreign content, and so may anything
+/// inside <title>, <desc>, <foreignObject> or the MathML text elements, whose content is
+/// HTML: after those the place is no longer known.
+fn env_start_tag(inout env: Env, tag: List[u8], slash: u8) {
+    let z = zone(env)
+    let root = is(tag, "svg") || is(tag, "math")
+    if is(tag, "noscript") && z != 1 { env.ns = true }
+    if z == 0 {
+        if is(tag, "select") && env.sel == 0 { env.sel = 1 }
+        if is(tag, "template") && env.sel != 0 { env.sel = 2 }
+        if root {
+            if env.ns || env.sel != 0 || slash == 2 {
+                set_unknown(inout env)
+            } else if slash == 0 {
+                for b in tag { env.fs.push(b) }
+                env.fs.push(0)
+            }
+        }
+    } else if z == 1 {
+        let mut nul = false
+        for b in tag {
+            if b == 0 { nul = true }
+        }
+        if is_integration(fs_top(env.fs)) || is_breakout(tag) || slash == 2 || nul || env.fs.len() > 400 {
+            set_unknown(inout env)
+        } else if slash == 0 {
+            for b in tag { env.fs.push(b) }
+            env.fs.push(0)
+        }
+    }
+}
+
+fn env_end_tag(inout env: Env, tag: List[u8]) {
+    if is(tag, "noscript") && env.ns {
+        env.ns = false
+        env.nsm = 0
+    }
+    if is(tag, "select") && env.sel == 1 { env.sel = 0 }
+    if zone(env) == 1 {
+        if is(tag, "p") || is(tag, "br") || !fs_pop_to(inout env.fs, tag) { set_unknown(inout env) }
+    }
+}
+
+/// One byte of the template's text inside <noscript>: a browser that runs scripts ends the
+/// element at the first `</noscript` in the text, wherever one that does not would be.
+fn ns_feed(inout st: State, c: u8) {
+    let pat = "</noscript".bytes()
+    if (st.env.nsm as usize) == pat.len() {
+        if (is_space(c) || c == 47 || c == 62) && !st.env.nst { st.env.lost = L_NOSCRIPT }
+        st.env.nsm = 0
+    }
+    let n = st.env.nsm as usize
+    if n > 0 && lower(c) == pat[n] {
+        st.env.nsm += 1
+    } else if c == 60 {
+        st.env.nsm = 1
+        st.env.nst = st.mode == M_TEXT || st.mode == M_TAG_OPEN
+    } else if n > 0 {
+        st.env.nsm = 0
+    }
+}
+
 fn name_done(inout st: State) {
     if is(st.tag, "meta") && is(st.attr, "http-equiv") { st.flags = st.flags | F_HTTP_EQUIV }
 }
@@ -1095,31 +1288,46 @@ fn tag_end(inout st: State) -> Option[str] {
     if (st.flags & F_HTTP_EQUIV) != 0 && (st.flags & F_DYNAMIC_CONTENT) != 0 {
         return Some("a value in the content attribute of a <meta http-equiv> (it can redirect the page or set a policy)")
     }
-    if st.mode == M_VALUE_UNQ { type_done(inout st) }
+    if st.mode == M_VALUE_UNQ || st.mode == M_BEFORE_VALUE { type_done(inout st) }
     let closing = st.closing
     let tag = st.tag.copy()
     let old = st.lx.copy()
-    st = text_state()
-    // inside <svg> and <math> a browser reads the content of <script> and <style> as markup
-    let mut foreign = old.foreign
-    if is(tag, "svg") || is(tag, "math") {
-        if closing {
-            if foreign > 0 && foreign <= 200 { foreign -= 1 }
-        } else if foreign < 200 {
-            foreign += 1
-        }
-    }
-    st.lx.foreign = foreign
+    let mut env = st.env.copy()
+    let slash = env.slash
+    env.slash = 0
+    let mut z = zone(env)
+    // in an element of <svg> whose content is HTML, the tag is read as in HTML, if that is
+    // where the place still is
+    if z == 1 && is_integration(fs_top(env.fs)) { z = 2 }
+    if closing { env_end_tag(inout env, tag) } else { env_start_tag(inout env, tag, slash) }
+    st = text_in(env)
     if closing { return None }
     if is(tag, "plaintext") { return Some("<plaintext> turns the rest of the page into text: it cannot be used in a template") }
+    let code = is(tag, "script") || is(tag, "style")
+    if z == 1 {
+        // in <svg> and <math> the content of these elements is markup; it is followed as text
+        // (`sh`), and tags in it end the following
+        if is_raw_tag(tag) && slash != 1 {
+            st.mode = M_RAW
+            st.tag = tag
+            st.env.sh = 1
+            if code { st.lx.lang = LANG_FOREIGN }
+        }
+        return None
+    }
     if is_raw_tag(tag) {
+        // where the place may be in <svg>, <math> or (but for <script>) <select>, the content
+        // may be markup
+        let unsure = z == 2 || (st.env.sel != 0 && !is(tag, "script"))
         st.mode = M_RAW
-        if is(tag, "script") || is(tag, "style") {
-            st.lx.lang = if foreign != 0 { LANG_FOREIGN } else if old.typed { old.lang } else if is(tag, "script") { LANG_JS } else { LANG_CSS }
+        if unsure { st.env.sh = 1 }
+        if code {
+            st.lx.lang = if unsure { LANG_FOREIGN } else if old.typed { old.lang } else if is(tag, "script") { LANG_JS } else { LANG_CSS }
         }
         st.tag = tag
     } else if is_rcdata_tag(tag) {
         st.mode = M_RCDATA
+        if z == 2 || (st.env.sel != 0 && is(tag, "title")) { st.env.sh = 1 }
         st.tag = tag
     }
     None
@@ -1145,9 +1353,10 @@ fn raw_feed(inout st: State, c: u8) -> Option[str] {
     if st.aux == pat && (is_space(c) || c == 47 || c == 62) {
         // the end tag has begun
         let tag = st.tag.copy()
-        let foreign = st.lx.foreign
-        st = text_state()
-        st.lx.foreign = foreign
+        let mut env = st.env.copy()
+        if env.sh >= 10 { env.lost = L_RAW }
+        env.sh = 0
+        st = text_in(env)
         st.mode = M_IN_TAG
         st.tag = tag
         st.closing = true
@@ -1161,6 +1370,52 @@ fn raw_feed(inout st: State, c: u8) -> Option[str] {
     }
     while st.aux.len() > 0 && !is_prefix_of(st.aux, pat) && !(script && is_prefix_of(st.aux, "<!--".bytes())) {
         st.aux = escape.sub(st.aux, 1, st.aux.len())
+    }
+    // the same text read as markup: anything that would be a tag other than this end tag
+    let sh = st.env.sh
+    if sh == 1 {
+        if c == 60 { st.env.sh = 2 }
+    } else if sh >= 10 && sh < 20 {
+        // `<![CDATA[`: a section of text in <svg> and <math>, and text here anyway
+        let want = "![CDATA[".bytes()
+        if c == want[(sh - 9) as usize] {
+            st.env.sh = if sh == 16 { 20 } else { sh + 1 }
+        } else {
+            st.env.lost = L_RAW
+            st.env.sh = 1
+        }
+    } else if sh >= 20 {
+        if c == 93 {
+            st.env.sh = if sh == 20 { 21 } else { 22 }
+        } else if c == 62 && sh == 22 {
+            st.env.sh = 1
+        } else {
+            st.env.sh = 20
+        }
+    } else if sh == 2 && c == 33 {
+        st.env.sh = 10
+    } else if sh == 2 {
+        if is_alpha(c) || c == 33 || c == 63 {
+            st.env.lost = L_RAW
+            st.env.sh = 1
+        } else if c == 47 {
+            st.env.sh = 3
+        } else if c != 60 {
+            st.env.sh = 1
+        }
+    } else if sh == 3 {
+        if is_alpha(c) {
+            st.env.sh = 4
+        } else if c == 62 {
+            st.env.sh = 1
+        } else {
+            st.env.lost = L_RAW
+            st.env.sh = 1
+        }
+    }
+    if st.env.sh == 4 && !(st.aux.len() >= 3 && is_prefix_of(st.aux, pat)) {
+        st.env.lost = L_RAW
+        st.env.sh = 1
     }
     if st.mode == M_RAW {
         if st.lx.lang == LANG_JS || st.lx.lang == LANG_JSON {
@@ -1197,6 +1452,8 @@ fn url_literal(inout st: State, c: u8) -> Option[str] {
 /// One byte of the template's own text. Some(message) when the HTML cannot be followed.
 fn feed(inout st: State, c: u8) -> Option[str] {
     let m = st.mode
+    if st.env.ns { ns_feed(inout st, c) }
+    if st.env.slash != 0 && c != 62 { st.env.slash = 0 }
     if m == M_TEXT {
         if c == 60 { st.mode = M_TAG_OPEN }
         return None
@@ -1247,10 +1504,37 @@ fn feed(inout st: State, c: u8) -> Option[str] {
         }
         st.aux = List.new()
         st.mode = if c == 62 { M_TEXT } else { M_DECL }
+        // `<![CDATA[` is a section that ends at `]]>` in <svg> and <math>, and a declaration
+        // that ends at `>` in HTML
+        if c == 91 && zone(st.env) != 0 { st.aux.push(91) }
         return None
     }
     if m == M_DECL {
-        if c == 62 { st.mode = M_TEXT }
+        if st.aux.len() > 0 {
+            st.aux.push(c)
+            if is(st.aux, "[CDATA[") {
+                st.aux = List.new()
+                if zone(st.env) == 1 { st.mode = M_CDATA } else { st.env.lost = L_CDATA }
+                return None
+            }
+            if !is_prefix_of(st.aux, "[CDATA[".bytes()) { st.aux = List.new() }
+        }
+        if c == 62 {
+            st.mode = M_TEXT
+            st.aux = List.new()
+        }
+        return None
+    }
+    if m == M_CDATA {
+        // `aux` is the `]`s the section's text ends with
+        if c == 93 {
+            if st.aux.len() < 2 { st.aux.push(93) }
+        } else if c == 62 && st.aux.len() == 2 {
+            st.mode = M_TEXT
+            st.aux = List.new()
+        } else {
+            st.aux = List.new()
+        }
         return None
     }
     if m == M_COMMENT {
@@ -1260,7 +1544,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
         if st.aux.len() > 5 { st.aux = escape.sub(st.aux, st.aux.len() - 5, st.aux.len()) }
         if is(st.aux, "S>") || is(st.aux, "S->") || ends_with(st.aux, "-->") || ends_with(st.aux, "--!>") {
             let lx = st.lx.copy()
-            st = text_state()
+            st = text_in(st.env.copy())
             st.lx = lx
         }
         return None
@@ -1269,6 +1553,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
     if m == M_TAG_NAME {
         if is_space(c) || c == 47 {
             st.mode = M_IN_TAG
+            if c == 47 { st.env.slash = 1 }
         } else if c == 62 {
             return tag_end(inout st)
         } else {
@@ -1278,9 +1563,11 @@ fn feed(inout st: State, c: u8) -> Option[str] {
     }
     if m == M_IN_TAG || m == M_AFTER_NAME {
         if is_space(c) { return None }
+        if m == M_AFTER_NAME && c != 61 { no_value(inout st) }
         if c == 47 {
             st.mode = M_IN_TAG
             st.attr = List.new()
+            st.env.slash = 1
             return None
         }
         if c == 62 { return tag_end(inout st) }
@@ -1314,11 +1601,14 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             st.mode = M_BEFORE_VALUE
         } else if c == 62 {
             name_done(inout st)
+            no_value(inout st)
             return tag_end(inout st)
         } else if c == 47 {
             name_done(inout st)
+            no_value(inout st)
             st.mode = M_IN_TAG
             st.attr = List.new()
+            st.env.slash = 1
         } else if c == 34 || c == 39 || c == 60 {
             return Some("a quote or `<` in an attribute name: a quote is missing or unbalanced before this point")
         } else {
@@ -1375,10 +1665,28 @@ fn feed(inout st: State, c: u8) -> Option[str] {
             return None
         }
         if st.ak == AK_CSS { return css_feed(inout st.lx, c, true) }
+        if st.ak == AK_PAINT {
+            // brackets are counted; strings and escapes are not followed
+            if c == 40 {
+                if st.lx.nest.len() < 200 { st.lx.nest.push(N_OTHER) } else { poison(inout st.lx, W_PAINT) }
+            } else if c == 41 {
+                if st.lx.nest.len() > 0 { let gone = st.lx.nest.pop() }
+            } else if c == 34 || c == 39 || c == 92 || c == 38 {
+                poison(inout st.lx, W_PAINT)
+            }
+            return None
+        }
         type_byte(inout st, c)
         return url_literal(inout st, c)
     }
     None
+}
+
+fn lost_why(l: u8) -> str {
+    if l == L_NOSCRIPT { return "no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently" }
+    if l == L_CDATA { return "no value can follow `<![CDATA[` in a place that may be in <svg> or <math> (see the README: what is followed in <svg>): there it starts a CDATA section, which ends at `]]>`, and in HTML a declaration, which ends at `>`" }
+    if l == L_BRANCH { return "no value can follow a {{% if %}} or {{% for %}} that leaves the content of an element that may be text or markup (in <svg>, <math>, <select> or <noscript>) at different points" }
+    "no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text"
 }
 
 fn where_is(st: State) -> str {
@@ -1395,6 +1703,7 @@ fn where_is(st: State) -> str {
     if m == M_AFTER_UNQ { return "a tag, right after a value that is a whole unquoted attribute value" }
     if m == M_COMMENT { return "an HTML comment" }
     if m == M_DECL || m == M_BANG { return "a `<!...>` or `<?...>` declaration" }
+    if m == M_CDATA { return "a CDATA section" }
     if m == M_RAW {
         if is(st.tag, "script") { return "a <script> element" }
         if is(st.tag, "style") { return "a <style> element" }
@@ -1408,6 +1717,8 @@ fn where_is(st: State) -> str {
 /// state moves on for a URL attribute.
 fn print_ctx(inout st: State) -> Result[u8, String] {
     let m = st.mode
+    if st.env.lost != 0 { return Err(String.from(lost_why(st.env.lost))) }
+    if st.env.ns && st.env.nsm > 0 { return Err(String.from("a value right after `<` inside <noscript> could complete `</noscript`, where a browser that runs scripts ends the element: write `&lt;`")) }
     if m == M_TEXT { return Ok(CTX_TEXT) }
     if m == M_RCDATA {
         if rc_partial(st) { return Err(String.from("a value right after `<` in a <title> or <textarea> could complete its end tag: write `&lt;`")) }
@@ -1417,7 +1728,10 @@ fn print_ctx(inout st: State) -> Result[u8, String] {
         let script = is(st.tag, "script")
         if rc_partial(st) { return Err(String.from("a value right after `<` in a <script> or <style> could complete its end tag: put a space after the `<`")) }
         let lang = st.lx.lang
-        if lang == LANG_FOREIGN { return Err(String.from("a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute")) }
+        if lang == LANG_FOREIGN {
+            if zone(st.env) == 1 { return Err(String.from("a value inside a <script> or <style> in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup): move the element out of the <svg>, or put the data in a quoted `data-` attribute")) }
+            return Err(String.from("a value inside a <script> or <style> that may be in <svg> or <math> cannot be made safe by this library (a browser reads that content as markup there). Whether the place is in <svg> is not known after a <foreignObject>, <title> or <desc> with elements in it, after <p>, <div> and the other HTML elements inside <svg>, after an end tag in <svg> that closes nothing, and after an <svg> opened in one branch of an {{% if %}} (the same holds for a <style> in <select>): move the element before the <svg>, or put the data in a quoted `data-` attribute"))
+        }
         if lang == LANG_JS || lang == LANG_JSON { return js_ctx(inout st.lx, false) }
         if lang == LANG_CSS { return css_ctx(inout st.lx, false) }
         if script { return Err(String.from("a value inside a <script> whose `type` is not JavaScript (`module`, `text/javascript`, none) or JSON (`application/json`, `application/ld+json`), or depends on the data, cannot be made safe by this library")) }
@@ -1464,6 +1778,13 @@ fn print_ctx(inout st: State) -> Result[u8, String] {
             }
         }
         if k == AK_PLAIN { return Ok(CTX_ATTR) }
+        if k == AK_PAINT {
+            if st.lx.s == LX_POISON {
+                let w = poison_why(st.lx)
+                return Err("a value cannot go here in the attribute `{name}`: {w}")
+            }
+            return Ok(if st.lx.nest.len() > 0 { CTX_PAINT_ARG } else { CTX_PAINT })
+        }
         if k == AK_META_CONTENT {
             st.flags = st.flags | F_DYNAMIC_CONTENT
             return Ok(CTX_ATTR)
@@ -1509,6 +1830,7 @@ fn needs_strict(start: State, e: State) -> bool {
 fn closed_lx(e: State) -> Lex {
     let mut t = e.copy()
     if t.mode == M_VALUE_UNQ || t.mode == M_AFTER_UNQ { type_done(inout t) }
+    if t.mode == M_ATTR_NAME || t.mode == M_AFTER_NAME { no_value(inout t) }
     lex_reset(inout t.lx, 0)
     t.lx
 }
@@ -1521,6 +1843,7 @@ fn join2(start: State, a: State, b: State) -> Option[State] {
     if same(a, b) {
         let mut out = a.copy()
         out.lx = merge_lx(a.lx, b.lx)
+        out.env = merge_env(a.env, b.env)
         return Some(out)
     }
     let ja = same(a, start) || can_join(start, a)
@@ -1528,6 +1851,7 @@ fn join2(start: State, a: State, b: State) -> Option[State] {
     if !ja || !jb { return None }
     let mut out = start.copy()
     out.lx = merge_lx(closed_lx(a), closed_lx(b))
+    out.env = merge_env(a.env, b.env)
     out.attr = List.new()
     out.ak = AK_PLAIN
     out.phase = PH_START
@@ -1809,7 +2133,15 @@ fn parse_for(inout p: P, name: String, list: Path, line: u32, col: u32) -> Resul
         let w1 = where_is(p.st)
         return Err(err(p, line, col, "the body of this {{% for %}} starts in {w0} and ends in {w1}: it must end where it starts, because it is written any number of times"))
     }
-    p.st.lx = merge_lx(start.lx, p.st.lx)
+    let e = p.st.copy()
+    p.st.lx = merge_lx(start.lx, e.lx)
+    p.st.env = merge_env(start.env, e.env)
+    if p.st.lx != start.lx || p.st.env != start.env {
+        // the body ends at another point of a script, a style or the document than it starts
+        // at, and it is written again from there: its values must be right from there too
+        let mut fw = Fw(List.new(), p.name.copy(), List.new(), List.new())
+        follow_for(inout fw, b.nodes, inout p.st, line, col)?
+    }
     start = p.st.copy()
     let mut empty: List[Node] = List.new()
     if b.term == T_ELSE {
@@ -2107,6 +2439,205 @@ fn parse_unit(name: String, text: String) -> Result[Unit, Error] {
     Ok(Unit(name, b.nodes, p.parent, p.parent_line, p.parent_col))
 }
 
+// ---------------------------------------------------------------- following parsed nodes
+
+/// One template being followed inside another: where it began, and whether an include of
+/// itself at the same place was taken to end where it began.
+type Visit = { unit: usize, entry: State, exit: State, used: bool }
+
+/// Following nodes that are already parsed: the body of a loop from the place where it ends,
+/// and, with `units`, a linked template with each included template in the place where it is
+/// included. `name` is the template the nodes are from.
+type Fw = { units: List[Unit], name: String, active: List[Visit], memo: List[Visit] }
+
+fn place_name(ctx: u8) -> str {
+    if ctx == CTX_TEXT { return "text" }
+    if ctx == CTX_ATTR { return "a quoted attribute value" }
+    if ctx == CTX_URL || ctx == CTX_URL_PART || ctx == CTX_URL_UNQ { return "a URL attribute" }
+    if ctx == CTX_ATTR_UNQ || ctx == CTX_ATTR_UNQ_WHOLE { return "an unquoted attribute value" }
+    if ctx == CTX_COMMENT { return "an HTML comment" }
+    if ctx == CTX_PAINT || ctx == CTX_PAINT_ARG { return "an attribute such as `fill`" }
+    if ctx == CTX_CSS_STR || ctx == CTX_CSS_VAL || ctx == CTX_CSS_STR_ATTR || ctx == CTX_CSS_VAL_ATTR { return "CSS" }
+    "a script"
+}
+
+/// Why the template that is followed is in another place than when it was parsed by itself.
+fn fw_note(fw: Fw) -> String {
+    if fw.units.len() == 0 { return String.from("") }
+    if fw.active.len() == 0 { return String.from(" (with the templates it includes and the layout it extends in their places; the position may be in the layout)") }
+    let v = fw.active[fw.active.len() - 1]
+    let u = fw.units[v.unit].name
+    " (where `{u}` is included; by itself it is read from the start of a page)"
+}
+
+fn follow_for(inout fw: Fw, body: List[Node], inout st: State, line: u32, col: u32) -> Result[(), Error] {
+    let mut cur = st.copy()
+    let mut rounds: u32 = 0
+    while true {
+        let mut s = cur.copy()
+        follow(inout fw, body, inout s)?
+        if !same(s, cur) {
+            let w0 = where_is(cur)
+            let w1 = where_is(s)
+            return Err(Error(fw.name.copy(), line, col, "the body of this {{% for %}} starts in {w0} and ends in {w1}: it must end where it starts, because it is written any number of times"))
+        }
+        let mut m = s.copy()
+        m.lx = merge_lx(cur.lx, s.lx)
+        m.env = merge_env(cur.env, s.env)
+        if m.lx == cur.lx && m.env == cur.env {
+            st = m
+            return Ok(())
+        }
+        cur = m
+        rounds += 1
+        if rounds > 12 { return Err(Error(fw.name.copy(), line, col, String.from("the body of this {{% for %}} ends at another point than it starts at each time it is written: it cannot be followed"))) }
+    }
+    Ok(())
+}
+
+/// Whether what including unit `ti` at `st` does is known: it was followed from there before
+/// (`st` becomes where it ended), or it is being followed from there, and is taken to end
+/// there (which is checked when it has been followed).
+fn fw_known(inout fw: Fw, ti: usize, inout st: State) -> bool {
+    for v in fw.memo {
+        if v.unit == ti && v.entry == st {
+            st = v.exit.copy()
+            return true
+        }
+    }
+    for k in 0..fw.active.len() {
+        if fw.active[k].unit == ti && fw.active[k].entry == st {
+            fw.active[k].used = true
+            return true
+        }
+    }
+    false
+}
+
+fn follow(inout fw: Fw, nodes: List[Node], inout st: State) -> Result[(), Error] {
+    for n in nodes {
+        match n {
+            Lit(t) => {
+                for i in 0..t.len() {
+                    match feed(inout st, t.byte(i)) {
+                        Some(m) => {
+                            let note = fw_note(fw)
+                            return Err(Error(fw.name.copy(), 0, 0, "{m}{note}"))
+                        }
+                        None => {}
+                    }
+                }
+            }
+            Print(_, ctx, line, col) => {
+                match print_ctx(inout st) {
+                    Ok(c) => {
+                        // in text every escaping is enough: each one escapes `<` and `&`
+                        if c != ctx && c != CTX_TEXT {
+                            let was = place_name(ctx)
+                            let now = place_name(c)
+                            let note = fw_note(fw)
+                            return Err(Error(fw.name.copy(), line, col, "this value is escaped for {was}, but here it is in {now}{note}"))
+                        }
+                    }
+                    Err(why) => {
+                        let note = fw_note(fw)
+                        return Err(Error(fw.name.copy(), line, col, "{why}{note}"))
+                    }
+                }
+            }
+            If(_, yes, no) => {
+                let start = st.copy()
+                follow(inout fw, yes, inout st)?
+                let e1 = st.copy()
+                st = start.copy()
+                follow(inout fw, no, inout st)?
+                let e2 = st.copy()
+                match join2(start, e1, e2) {
+                    Some(x) => { st = x }
+                    None => {
+                        let note = fw_note(fw)
+                        return Err(Error(fw.name.copy(), 0, 0, "the branches of an {{% if %}} leave the HTML in different places{note}"))
+                    }
+                }
+            }
+            For(_, _, body, empty) => {
+                follow_for(inout fw, body, inout st, 0, 0)?
+                if empty.len() > 0 {
+                    let start = st.copy()
+                    follow(inout fw, empty, inout st)?
+                    match join2(start, start, st) {
+                        Some(x) => { st = x }
+                        None => {
+                            let note = fw_note(fw)
+                            return Err(Error(fw.name.copy(), 0, 0, "the {{% else %}} of a {{% for %}} does not end where it starts{note}"))
+                        }
+                    }
+                }
+            }
+            Block(_, body, line, col) => {
+                let start = st.copy()
+                follow(inout fw, body, inout st)?
+                if !same(st, start) {
+                    let w1 = where_is(st)
+                    let note = fw_note(fw)
+                    return Err(Error(fw.name.copy(), line, col, "this {{% block %}} ends in {w1}: a block must end in the text it starts in{note}"))
+                }
+            }
+            Include(target, _, line, col) => {
+                // while one template is parsed, another is not known: an include is followed
+                // when the set is linked
+                if fw.units.len() == 0 { continue }
+                let ti = match find_unit(fw.units, target) {
+                    Some(x) => x
+                    None => { return Err(Error(fw.name.copy(), line, col, "no template named `{target}` to include")) }
+                }
+                let mut again: u32 = 0
+                for v in fw.active {
+                    if v.unit == ti { again += 1 }
+                }
+                if fw_known(inout fw, ti, inout st) { continue }
+                if again > 0 && !st.env.unk {
+                    // the template includes itself in another place than it began in, as one
+                    // that draws a tree inside an <svg> does, each time one element deeper: it
+                    // is followed from a place that fits them all
+                    set_unknown(inout st.env)
+                    if fw_known(inout fw, ti, inout st) { continue }
+                }
+                if again >= 4 { return Err(Error(fw.name.copy(), line, col, "`{target}` includes itself in a place that is different each time: it cannot be followed")) }
+                let entry = st.copy()
+                fw.active.push(Visit(ti, entry.copy(), entry.copy(), false))
+                let outer = fw.name.copy()
+                fw.name = target.copy()
+                let body = fw.units[ti].nodes.copy()
+                let r = follow(inout fw, body, inout st)
+                fw.name = outer
+                let v = match fw.active.pop() {
+                    Some(x) => x
+                    None => Visit(ti, entry.copy(), entry.copy(), false)
+                }
+                r?
+                if v.used && st != entry { return Err(Error(fw.name.copy(), line, col, "`{target}` includes itself and does not end in the place it starts in (it leaves an <svg> or another element open): it cannot be followed")) }
+                fw.memo.push(Visit(ti, entry, st.copy(), false))
+            }
+            Super(_, _) => {}
+        }
+    }
+    Ok(())
+}
+
+fn has_include(nodes: List[Node]) -> bool {
+    for n in nodes {
+        match n {
+            Include(_, _, _, _) => { return true }
+            Block(_, body, _, _) => { if has_include(body) { return true } }
+            If(_, yes, no) => { if has_include(yes) || has_include(no) { return true } }
+            For(_, _, body, empty) => { if has_include(body) || has_include(empty) { return true } }
+            _ => {}
+        }
+    }
+    false
+}
+
 // ---------------------------------------------------------------- linking a set
 
 fn has_name(names: List[String], name: String) -> bool {
@@ -2254,6 +2785,16 @@ pub fn compile(sources: List[Source]) -> Result[Set, Error] {
         let nodes = resolved(units, i, List.new())?
         check_includes(units, units[i].name, nodes)?
         linked.push(Unit(units[i].name.copy(), nodes, String.from(""), 0, 0))
+    }
+    // each template was parsed by itself, from the start of a page. One that includes or
+    // extends another is followed again with the other template in its place, because what
+    // one leaves open (an <svg>, a <noscript>) changes how a browser reads the other
+    for i in 0..linked.len() {
+        if units[i].parent.len() > 0 || has_include(linked[i].nodes) {
+            let mut fw = Fw(linked.copy(), linked[i].name.copy(), List.new(), List.new())
+            let mut st = text_state()
+            follow(inout fw, linked[i].nodes, inout st)?
+        }
     }
     Ok(Set(linked))
 }
@@ -2820,6 +3361,9 @@ fn emit_new(inout out: List[u8], ctx: u8, text: List[u8]) {
         if u.len() == 0 { push_text(inout out, "\"\"") } else { escape.attr_unquoted_into(inout out, u) }
     } else if ctx == CTX_COMMENT {
         escape.comment_into(inout out, text)
+    } else if ctx == CTX_PAINT || ctx == CTX_PAINT_ARG {
+        let ok = if ctx == CTX_PAINT { escape.paint_is_safe(text) } else { escape.css_value_is_safe(text) }
+        if ok { escape.html_into(inout out, text) } else { push_text(inout out, escape.UNSAFE_CSS) }
     } else if ctx == CTX_JS_VAL || ctx == CTX_JSON_VAL || ctx == CTX_JS_VAL_ATTR {
         // a string written as a whole value (`{{ "text" }}` goes through `print_value`)
         let mut j: List[u8] = List.new()
@@ -2865,11 +3409,16 @@ const CHUNK: usize = 4096
 /// Writes all of `out` to `w` and empties it.
 fn drain[W: stream.Writer](unit: String, inout out: List[u8], inout w: W) -> Result[(), Error] uses W.write {
     let mut at: usize = 0
+    // a writer that takes a few bytes at a time is offered about twice what it took last, so
+    // that the bytes it leaves are not copied for it again and again
+    let mut piece = out.len()
     while at < out.len() {
-        let rest = if at == 0 { out.copy() } else { escape.sub(out, at, out.len()) }
-        match w.write(rest) {
+        let end = if out.len() - at > piece { at + piece } else { out.len() }
+        let part = if at == 0 && end == out.len() { out.copy() } else { escape.sub(out, at, end) }
+        match w.write(part) {
             Ok(n) => {
                 if n == 0 { return Err(Error(unit.copy(), 0, 0, String.from("the writer took no bytes"))) }
+                piece = if n < end - at { if n < 32 { 64 } else { n * 2 } } else { piece * 2 }
                 at += n
             }
             Err(e) => { return Err(Error(unit.copy(), 0, 0, "the writer failed: {e.message}")) }

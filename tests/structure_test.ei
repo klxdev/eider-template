@@ -1,18 +1,30 @@
-// The structure of a page must not depend on the data. 30000 templates are put together from
-// fragments of script, CSS, tags and comments by a fixed pseudo-random sequence; each one that
-// parses is rendered with harmless values and with hostile ones, and the two outputs are
-// reduced to their structure by a small reader of HTML, script and CSS written apart from the
-// library (tags and attribute names; in scripts all code with the content of strings and
-// comments left out; in CSS the punctuation outside strings and comments). The structures
-// must be equal: then no hostile value has ended a string, a declaration, an attribute, a
-// comment or an element, or started one. A line that begins with MISMATCH is a bug.
+// The structure of a page must not depend on the data. 60000 templates are put together by a
+// fixed pseudo-random sequence: 30000 from fragments of script, CSS, tags and comments, 10000
+// from those and fragments of documents (<svg>, <math>, <noscript>, <select>, CDATA, raw
+// text elements, `type` attributes, paint attributes), 20000 as an opening (what the value
+// is inside), a middle and a probe (a place for a value), some with the probe in a second
+// template that the first includes. Each one that parses is rendered with one harmless set
+// of values and 36 hostile ones, and every output is reduced to its structure by a reader
+// of HTML, script and CSS written apart from the library. The structures must be equal: then
+// no hostile value has ended a string, a declaration, an attribute, a comment or an element,
+// or started one. A line that begins with MISMATCH is a bug.
+//
+// The reader builds the tree the way a browser does, as far as that changes what a value
+// can do: a stack of open elements with <svg> and <math> content (where <title>, <textarea>,
+// <style>, <xmp>, <iframe>, <noembed> and <noframes> hold markup and `<![CDATA[` holds
+// text), the places where HTML begins again inside them (<foreignObject>, <title>, <desc>,
+// <annotation-xml>, <mi> and the like), the tags that close <svg> and <math>, <select>, and
+// <script> whose first `type` attribute, with or without a value, says whether it is a
+// script. It reads every output four times (scripting on or off for <noscript>, <select>
+// dropping tags or not) and all four structures must be equal. In the structure are: tags
+// and attribute names; for a URL attribute whether it is a script URL; for a paint attribute
+// (fill, stroke, ...) the names of the functions in it; in scripts all code with the content
+// of strings and comments left out, and whether an object has the key `__proto__`; in CSS
+// the punctuation outside strings and comments.
 // (The reader does not know regular expressions and template literals with `${`; the parser
 // refuses values after those, so no template that reaches the comparison has a value there.)
 
 import template
-
-@[derive(TemplateData)]
-type D = { a: String, b: String, n: i64, xs: List[String], on: bool }
 
 fn next(inout seed: u64) -> u64 {
     seed = (seed *% 6364136223846793005) +% 1442695040888963407
@@ -72,8 +84,10 @@ fn push_str(inout out: List[u8], s: str) {
     for b in s.bytes() { out.push(b) }
 }
 
-/// Script: the code, with the content of strings and comments left out.
-fn js_skel(s: List[u8], inout out: List[u8]) {
+/// Script: the code, with the content of strings and comments left out. With `proto`, a
+/// key `"__proto__":` is marked: in script it sets an object's prototype (in a JSON data
+/// block it is a key like any other).
+fn js_skel(s: List[u8], proto: bool, inout out: List[u8]) {
     let mut i: usize = 0
     let n = s.len()
     while i < n {
@@ -81,6 +95,7 @@ fn js_skel(s: List[u8], inout out: List[u8]) {
         if c == 34 || c == 39 || c == 96 {
             out.push(c)
             i += 1
+            let from = i
             while i < n && s[i] != c && (c == 96 || (s[i] != 10 && s[i] != 13)) {
                 if s[i] == 92 { i += 1 }
                 i += 1
@@ -88,6 +103,11 @@ fn js_skel(s: List[u8], inout out: List[u8]) {
             // a string that is not closed on its line is an error to a script engine
             if i < n && s[i] != c { push_str(inout out, "<unterminated>") }
             out.push(c)
+            if proto && i <= n && i >= from && i - from == 9 && at(s, from, "__proto__") {
+                let mut j = i + 1
+                while j < n && space(s[j]) { j += 1 }
+                if j < n && s[j] == 58 { push_str(inout out, "<proto>") }
+            }
             i += 1
         } else if c == 47 && i + 1 < n && s[i + 1] == 47 {
             while i < n && s[i] != 10 && s[i] != 13 { i += 1 }
@@ -132,12 +152,139 @@ fn css_skel(s: List[u8], inout out: List[u8]) {
     }
 }
 
-/// The structure of a page: its tags with their attribute names, its comments, and the
-/// structure of its scripts and styles (elements and attributes).
-fn skeleton(page: String) -> String {
+// ---------------------------------------------------------------- the page reader
+//
+// It reads a page the way the HTML standard's tree builder does, as far as that decides how
+// bytes are read: it keeps the stack of open elements with their namespaces, so that it
+// knows where the page is inside <svg> or <math> (there <title>, <textarea>, <script>,
+// <style> are elements with markup in them, not text), which elements return to HTML
+// (<foreignObject>, <desc>, <title>, the MathML text elements), which tags end the foreign
+// content, and what an end tag closes. It reads <noscript> as text or as markup (`scripting`)
+// and <select> as browsers did before 2025, which drop most tags in it, or as they do now
+// (`old_select`). The first `type` of a <script> decides whether it is script, JSON or
+// neither. It shares no code and no state machine with the library.
+
+type El = { name: List[u8], ns: u8, ip: u8 }
+
+fn is(b: List[u8], s: str) -> bool { b == s.bytes() }
+
+fn any_of(b: List[u8], names: str) -> bool {
+    // `names` is a list of words separated by spaces
+    let w = names.bytes()
+    let mut i: usize = 0
+    while i < w.len() {
+        let mut j = i
+        while j < w.len() && w[j] != 32 { j += 1 }
+        if j - i == b.len() {
+            let mut eq = true
+            for k in 0..b.len() {
+                if w[i + k] != b[k] { eq = false }
+            }
+            if eq { return true }
+        }
+        i = j + 1
+    }
+    false
+}
+
+const BREAKOUT: str = "b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 head hr i img li listing menu meta nobr ol p pre ruby s small span strong strike sub sup table tt u ul var"
+const VOID: str = "area base br col embed hr img input link meta source track wbr"
+const RAW: str = "script style xmp iframe noembed noframes"
+const SPECIAL: str = "address applet area article aside base basefont bgsound blockquote body br button caption center col colgroup dd details dir div dl dt embed fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html iframe img input keygen li link listing main marquee menu meta nav noembed noframes noscript object ol p param plaintext pre script search section select source style summary table tbody td template textarea tfoot th thead title tr track ul wbr xmp"
+const SCOPED: str = "address article aside blockquote button center details dialog dir div dl fieldset figcaption figure footer header hgroup listing main menu nav ol pre search section summary ul form p li dd dt h1 h2 h3 h4 h5 h6 applet marquee object"
+const TABLE_SCOPED: str = "table tbody tfoot thead tr td th caption template select"
+const SCOPE_MARK: str = "applet caption html table td th marquee object template"
+const URL_ATTRS: str = "href xlink:href src action formaction data poster background cite codebase manifest"
+const PAINT_ATTRS: str = "fill stroke filter clip-path mask marker marker-start marker-mid marker-end cursor"
+
+fn special(e: El) -> bool {
+    if e.ns != 0 { return e.ip != 0 || is(e.name, "annotation-xml") }
+    any_of(e.name, SPECIAL)
+}
+
+fn pop_to(inout stack: List[El], k: usize) {
+    while stack.len() > k { let gone = stack.pop() }
+}
+
+fn in_old_select(stack: List[El]) -> bool {
+    let mut k = stack.len()
+    while k > 0 {
+        k -= 1
+        if stack[k].ns == 0 && is(stack[k].name, "template") { return false }
+        if stack[k].ns == 0 && is(stack[k].name, "select") { return true }
+    }
+    false
+}
+
+/// The index of the innermost HTML element named `name`, as far as an end tag reaches.
+fn find_html(stack: List[El], name: List[u8]) -> Option[usize] {
+    let mut k = stack.len()
+    let scoped = any_of(name, SCOPED)
+    let table = any_of(name, TABLE_SCOPED)
+    while k > 0 {
+        k -= 1
+        let e = stack[k]
+        if e.ns == 0 && e.name == name { return Some(k) }
+        if table {
+            if e.ns == 0 && any_of(e.name, "html table template") { return None }
+        } else if scoped {
+            if e.ns != 0 && special(e) { return None }
+            if e.ns == 0 && any_of(e.name, SCOPE_MARK) { return None }
+        } else if special(e) {
+            return None
+        }
+    }
+    None
+}
+
+fn trimmed_low(v: List[u8]) -> List[u8] {
+    let mut a: usize = 0
+    let mut b = v.len()
+    while a < b && space(v[a]) { a += 1 }
+    while b > a && space(v[b - 1]) { b -= 1 }
+    let mut out: List[u8] = List.new()
+    for k in a..b { out.push(low(v[k])) }
+    out
+}
+
+/// What a URL does: `danger` runs script; for an attribute that loads code, whether it names
+/// another site.
+fn url_class(v: List[u8], loads: bool) -> str {
+    let mut u: List[u8] = List.new()
+    for b in v {
+        if b != 9 && b != 10 && b != 13 && !(u.len() == 0 && b <= 32) { u.push(low(b)) }
+    }
+    if at(u, 0, "javascript:") || at(u, 0, "data:") || at(u, 0, "vbscript:") { return "=DANGER" }
+    if !loads { return "" }
+    let mut k: usize = 0
+    while k < u.len() && (alpha(u[k]) || (u[k] >= 48 && u[k] <= 57) || u[k] == 43 || u[k] == 45 || u[k] == 46) { k += 1 }
+    if k > 0 && k < u.len() && u[k] == 58 { return "=OTHER-SITE" }
+    if u.len() >= 2 && (u[0] == 47 || u[0] == 92) && (u[1] == 47 || u[1] == 92) { return "=OTHER-SITE" }
+    "=THIS-SITE"
+}
+
+/// One CSS value in an attribute (`fill`): its functions, quotes and backslashes. `url(` is a
+/// function that loads; `url(#` names something in the page itself.
+fn paint_skel(v: List[u8], inout out: List[u8]) {
+    for i in 0..v.len() {
+        let c = v[i]
+        if c == 40 {
+            let mut j = i
+            while j > 0 && (alpha(v[j - 1]) || v[j - 1] == 45 || v[j - 1] >= 128) { j -= 1 }
+            for k in j..i { out.push(low(v[k])) }
+            out.push(40)
+            if i + 1 < v.len() && v[i + 1] == 35 { out.push(35) }
+        } else if c == 41 || c == 34 || c == 39 || c == 92 {
+            out.push(c)
+        }
+    }
+}
+
+fn read_page(page: String, scripting: bool, old_select: bool) -> String {
     let s = page.bytes()
     let n = s.len()
     let mut out: List[u8] = List.new()
+    let mut stack: List[El] = List.new()
     let mut i: usize = 0
     while i < n {
         if s[i] != 60 {
@@ -158,11 +305,23 @@ fn skeleton(page: String) -> String {
             push_str(inout out, "<!---->")
             continue
         }
+        let foreign = stack.len() > 0 && stack[stack.len() - 1].ns != 0
+        if foreign && i + 9 <= n && s[i + 1] == 33 && s[i + 2] == 91 && s[i + 3] == 67 && s[i + 4] == 68 && s[i + 5] == 65 && s[i + 6] == 84 && s[i + 7] == 65 && s[i + 8] == 91 {
+            i += 9
+            while i < n && !at(s, i, "]]>") { i += 1 }
+            i += 3
+            push_str(inout out, "<[]>")
+            continue
+        }
         let end_tag = i + 2 < n && s[i + 1] == 47 && alpha(s[i + 2])
         if !end_tag && !(i + 1 < n && alpha(s[i + 1])) {
             if i + 1 < n && (s[i + 1] == 33 || s[i + 1] == 63 || s[i + 1] == 47) {
-                while i < n && s[i] != 62 { i += 1 }
-                push_str(inout out, "<!>")
+                if i + 2 < n && s[i + 1] == 47 && s[i + 2] == 62 {
+                    i += 2
+                } else {
+                    while i < n && s[i] != 62 { i += 1 }
+                    push_str(inout out, "<!>")
+                }
             }
             i += 1
             continue
@@ -174,26 +333,36 @@ fn skeleton(page: String) -> String {
             name.push(low(s[i]))
             i += 1
         }
-        push_str(inout out, if end_tag { "</" } else { "<" })
-        for b in name { out.push(b) }
-        // attributes
+        // the attributes: names, and the values that are code or name code
+        let mut names: List[List[u8]] = List.new()
+        let mut notes: List[u8] = List.new()
+        let mut slash = false
+        let mut typed = false
+        let mut type_val: List[u8] = List.new()
+        let mut html_enc = false
+        let mut font_break = false
         while i < n && s[i] != 62 {
-            if space(s[i]) || s[i] == 47 {
+            if space(s[i]) {
                 i += 1
+                slash = false
                 continue
             }
+            if s[i] == 47 {
+                i += 1
+                slash = true
+                continue
+            }
+            slash = false
             let mut an: List[u8] = List.new()
             while i < n && !space(s[i]) && s[i] != 47 && s[i] != 62 && (s[i] != 61 || an.len() == 0) {
                 an.push(low(s[i]))
                 i += 1
             }
-            out.push(32)
-            for b in an { out.push(b) }
             while i < n && space(s[i]) { i += 1 }
+            let mut val: List[u8] = List.new()
             if i < n && s[i] == 61 {
                 i += 1
                 while i < n && space(s[i]) { i += 1 }
-                let mut val: List[u8] = List.new()
                 if i < n && (s[i] == 34 || s[i] == 39) {
                     let q = s[i]
                     i += 1
@@ -208,21 +377,135 @@ fn skeleton(page: String) -> String {
                         i += 1
                     }
                 }
-                if an.len() > 2 && an[0] == 111 && an[1] == 110 {
-                    out.push(61)
-                    js_skel(decode(val), inout out)
-                } else if an == "style".bytes() {
-                    out.push(61)
-                    css_skel(decode(val), inout out)
+            }
+            // an attribute that is there twice counts once, the first time
+            let mut dup = false
+            for x in names {
+                if x == an { dup = true }
+            }
+            if dup { continue }
+            names.push(an.copy())
+            let v = decode(val)
+            notes.push(32)
+            for b in an { notes.push(b) }
+            if an.len() > 2 && an[0] == 111 && an[1] == 110 {
+                notes.push(61)
+                js_skel(v, true, inout notes)
+            } else if is(an, "style") {
+                notes.push(61)
+                css_skel(v, inout notes)
+            } else if any_of(an, PAINT_ATTRS) {
+                notes.push(61)
+                paint_skel(v, inout notes)
+            } else if any_of(an, URL_ATTRS) {
+                let loads = any_of(name, "script link iframe embed object base frame") 
+                push_str(inout notes, url_class(v, loads))
+            }
+            if is(an, "type") {
+                typed = true
+                type_val = trimmed_low(v)
+            }
+            if is(an, "encoding") {
+                let e = trimmed_low(v)
+                html_enc = is(e, "text/html") || is(e, "application/xhtml+xml")
+            }
+            if any_of(an, "color face size") { font_break = true }
+        }
+        i += 1
+        let top = stack.len()
+        if end_tag {
+            push_str(inout out, "</")
+            for b in name { out.push(b) }
+            out.push(62)
+            let mut html_rules = top == 0 || stack[top - 1].ns == 0
+            if !html_rules {
+                if is(name, "br") || is(name, "p") {
+                    while stack.len() > 0 && stack[stack.len() - 1].ns != 0 && stack[stack.len() - 1].ip == 0 { let gone = stack.pop() }
+                    html_rules = true
+                } else {
+                    let mut k = top - 1
+                    let mut going = true
+                    while going {
+                        if stack[k].name == name {
+                            pop_to(inout stack, k)
+                            going = false
+                        } else if k == 0 {
+                            going = false
+                        } else {
+                            k -= 1
+                            if stack[k].ns == 0 {
+                                html_rules = true
+                                going = false
+                            }
+                        }
+                    }
                 }
             }
+            if html_rules {
+                if old_select && in_old_select(stack) && !is(name, "select") && !is(name, "template") {
+                    // only </option> and </optgroup> do anything
+                    let t2 = stack.len()
+                    if t2 > 0 && stack[t2 - 1].name == name && any_of(name, "option optgroup") { let gone = stack.pop() }
+                } else {
+                    match find_html(stack, name) {
+                        Some(k) => pop_to(inout stack, k)
+                        None => {}
+                    }
+                }
+            }
+            continue
         }
+        let mut html_rules = top == 0 || stack[top - 1].ns == 0 || stack[top - 1].ip == 1
+        if !html_rules && stack[top - 1].ip == 2 && !any_of(name, "mglyph malignmark") { html_rules = true }
+        if !html_rules && stack[top - 1].ns == 2 && is(stack[top - 1].name, "annotation-xml") && is(name, "svg") { html_rules = true }
+        if !html_rules && (any_of(name, BREAKOUT) || (is(name, "font") && font_break)) {
+            while stack.len() > 0 && stack[stack.len() - 1].ns != 0 && stack[stack.len() - 1].ip == 0 { let gone = stack.pop() }
+            html_rules = true
+        }
+        if !html_rules {
+            let ns = stack[top - 1].ns
+            push_str(inout out, if ns == 1 { "<svg:" } else { "<math:" })
+            for b in name { out.push(b) }
+            for b in notes { out.push(b) }
+            out.push(62)
+            if !slash {
+                let mut ip: u8 = 0
+                if ns == 1 && any_of(name, "foreignobject desc title") { ip = 1 }
+                if ns == 2 && is(name, "annotation-xml") && html_enc { ip = 1 }
+                if ns == 2 && any_of(name, "mi mo mn ms mtext") { ip = 2 }
+                stack.push(El(name.copy(), ns, ip))
+            }
+            continue
+        }
+        if old_select && in_old_select(stack) {
+            if is(name, "select") {
+                match find_html(stack, name) {
+                    Some(k) => pop_to(inout stack, k)
+                    None => {}
+                }
+                continue
+            }
+            if any_of(name, "input keygen textarea") {
+                match find_html(stack, "select".bytes()) {
+                    Some(k) => pop_to(inout stack, k)
+                    None => {}
+                }
+            } else if !any_of(name, "option optgroup hr script template") {
+                // the tag is dropped: its attributes do nothing, and its content is read on
+                continue
+            }
+        }
+        out.push(60)
+        for b in name { out.push(b) }
+        for b in notes { out.push(b) }
         out.push(62)
-        i += 1
-        if end_tag { continue }
-        let script = name == "script".bytes()
-        let style = name == "style".bytes()
-        if script || style || name == "title".bytes() || name == "textarea".bytes() {
+        if is(name, "svg") || is(name, "math") {
+            if !slash { stack.push(El(name.copy(), if is(name, "svg") { 1 } else { 2 }, 0)) }
+            continue
+        }
+        if is(name, "plaintext") { break }
+        let raw = any_of(name, RAW) || (scripting && is(name, "noscript"))
+        if raw || is(name, "title") || is(name, "textarea") {
             let mut body: List[u8] = List.new()
             while i < n {
                 if s[i] == 60 && i + 1 < n && s[i + 1] == 47 {
@@ -234,9 +517,25 @@ fn skeleton(page: String) -> String {
                 body.push(s[i])
                 i += 1
             }
-            if script { js_skel(body, inout out) }
-            if style { css_skel(body, inout out) }
+            if is(name, "script") {
+                // the first `type` decides: none or an empty one is script
+                let js = !typed || type_val.len() == 0 || any_of(type_val, "module text/javascript application/javascript text/ecmascript application/ecmascript application/x-javascript text/x-javascript text/jscript")
+                let json = typed && any_of(type_val, "application/json application/ld+json")
+                if js {
+                    js_skel(body, true, inout out)
+                } else if json {
+                    push_str(inout out, "(json)")
+                    js_skel(body, false, inout out)
+                } else {
+                    push_str(inout out, "(data)")
+                }
+            }
+            if is(name, "style") {
+                if !typed || type_val.len() == 0 || is(type_val, "text/css") { css_skel(body, inout out) } else { push_str(inout out, "(data)") }
+            }
+            continue
         }
+        if !any_of(name, VOID) { stack.push(El(name.copy(), 0, 0)) }
     }
     match String.from_bytes(out) {
         Ok(t) => t
@@ -244,7 +543,19 @@ fn skeleton(page: String) -> String {
     }
 }
 
-fn data(k: usize, on: bool) -> D {
+/// The four readings of a page, one after the other.
+fn skeleton(page: String) -> String {
+    let mut out = String.from("")
+    for scripting in [true, false] {
+        for old_select in [true, false] {
+            out.append(read_page(page.copy(), scripting, old_select))
+            out.push_str("\n")
+        }
+    }
+    out
+}
+
+fn data(k: usize, on: bool) -> template.Value {
     let hostile = [
         "unsafe-css",
         "\"><script>alert(1)</script>",
@@ -271,14 +582,36 @@ fn data(k: usize, on: bool) -> D {
         "a'b",
         "x y=z",
         "a;b}}c",
+        "alert(1)",
+        "javascript:alert(1)",
+        " JaVa\tScript:alert(1)",
+        "https://evil.example/x.js",
+        "//evil.example/x.js",
+        "url(https://evil.example/x.svg#a)",
+        "</title><img src=x onerror=alert(1)>",
+        "</textarea></noscript></svg><img src=x onerror=alert(1)>",
+        "]]><img src=x onerror=alert(1)>",
+        "/noscript><img src=x onerror=alert(1)>",
+        ",alert(1)",
     ]
-    let nh: usize = 25
+    let nh: usize = 36
     let a = hostile[k % nh]
-    let b = hostile[(k * 7 + 3) % nh]
-    let c = hostile[(k * 5 + 1) % nh]
-    if k == 0 { return D(String.from(a), String.from(a), 7, List[String.from(a), String.from(a)], on) }
-    D(String.from(a), String.from(b), 7, List[String.from(c), String.from(a)], on)
+    let b = if k == 0 { a } else { hostile[(k * 7 + 3) % nh] }
+    let c = if k == 0 { a } else { hostile[(k * 5 + 1) % nh] }
+    // a record whose key would set a prototype in a script
+    let key = if k % 4 == 2 { "__proto__" } else { "k" }
+    template.Record(List[
+        template.Field(String.from("a"), template.Text(String.from(a))),
+        template.Field(String.from("b"), template.Text(String.from(b))),
+        template.Field(String.from("n"), template.Int(7)),
+        template.Field(String.from("xs"), template.Items(List[template.Text(String.from(c)), template.Text(String.from(a))])),
+        template.Field(String.from("on"), template.Bool(on)),
+        template.Field(String.from("r"), template.Record(List[template.Field(String.from(key), template.Text(String.from(a)))])),
+    ])
 }
+
+/// How many data sets `data` has (0 is the harmless one).
+const SETS: usize = 37
 
 fn main() uses io {
     let script = ["var a = ", "\"", "'", ";", "{{{{ a }}}}", "{{{{ b }}}}", "{{{{ n }}}}", "{{{{ xs }}}}", "{{{{ . }}}}", "// c\n", "/* c */", " / ", "`", "go(", ")", ", ", " + ", "\\", "x", " ", "\n", "{{", "}}", "<", "-", ">", "&", "{{% raw %}}{{{{{{% end %}}", "$", ":", "[", "]", "{{{{- a -}}}}", "1", "=", "!", "#", "var s = \"{{{{ a }}}}\";", "go('{{{{ b }}}}');", "x = {{{{ a }}}};", "y = [{{{{ xs }}}}, {{{{ n }}}}];", "</scr{{{{ a }}}}ipt>", "z = '{{{{ a }}}}' + \"{{{{ b }}}}\";"]
@@ -290,15 +623,31 @@ fn main() uses io {
     let text = ["<!-- ", " -->", "-", "!", ">", "<", "{{{{ a }}}}", "{{{{ b }}}}", " ", "x", "<p>", "</p>", "<script>", "</script>", "<style>", "</style>", "<svg>", "</svg>", "<p", "<a href=", "\"", "'", "{{% if on %}}", "{{% else %}}", "{{% end %}}", "{{% for x in xs %}}", "var a = \"", "p {{ color: ", "{{{{ x }}}}", "{{{{ n }}}}", "<textarea>", "</textarea>", "<script type=\"application/json\">", " type=\"module\"", " onclick=\"go('", " style=\"color: ", "<!--", "<!-- {{{{ a }}}} -->", "{{{{ a }}}}>", "<script>var a = \"{{{{ a }}}}\", b = {{{{ b }}}};</script>", "<style>p {{ color: {{{{ a }}}}; content: '{{{{ b }}}}' }}</style>", "<p title={{{{ a }}}}>", "<input value={{{{ b }}}} name=q>"]
     let ntext: u64 = 43
 
+    // the document around the values: <svg> and <math> with the elements that return to HTML
+    // and those that end the foreign content, <noscript>, <select>, raw text elements, CDATA
+    // sections, `type` attributes, attributes that load, and a second template (`p`)
+    let doc = [r#"<svg>"#, r#"</svg>"#, r#"<svg/>"#, r#"<math>"#, r#"</math>"#, r#"<title>"#, r#"</title>"#, r#"<textarea>"#, r#"</textarea>"#, r#"<desc>"#, r#"</desc>"#, r#"<foreignObject>"#, r#"</foreignObject>"#, r#"<g>"#, r#"</g>"#, r#"<p>"#, r#"</p>"#, r#"<div>"#, r#"</div>"#, r#"<b>"#, r#"</b>"#, r#"<noscript>"#, r#"</noscript>"#, r#"<select>"#, r#"</select>"#, r#"<option>"#, r#"<template>"#, r#"</template>"#, r#"<script>"#, r#"</script>"#, r#"<style>"#, r#"</style>"#, r#"<xmp>"#, r#"</xmp>"#, r#"<iframe>"#, r#"</iframe>"#, r#"<mi>"#, r#"</mi>"#, r#"<mtext>"#, r#"<annotation-xml encoding="text/html">"#, r#"<!--"#, r#"-->"#, r#"<![CDATA["#, r#"]]>"#, r#"<br>"#, r#"<img src=x>"#, r#"<path d="M0 0"/>"#, r#"<rect fill="{{ a }}"/>"#, r#"<circle stroke='{{ b }}' r=5>"#, r#"<use xlink:href="{{ a }}"/>"#, r#"<a href="{{ a }}">"#, r#"</a>"#, r#"<script xlink:href="{{ a }}">"#, r#"<script src="/js/{{ a }}">"#, r#"<script type>"#, r#"<script type type="application/json">"#, r#"<script type="application/json">"#, r#"<script type="text/plain">"#, r#"<b title="{{ a }}">"#, r#"<b class={{ b }}>"#, r#"<img src=x onerror="{{ a }}">"#, r#"<p style="color: {{ a }}">"#, r#"{{ a }}"#, r#"{{ b }}"#, r#"{{ n }}"#, r#"var v = {{ a }};"#, r#"var o = {{ r }};"#, r#"var s = "{{ b }}";"#, r#"p { color: {{ a }} }"#, r#"{% if on %}"#, r#"{% else %}"#, r#"{% end %}"#, r#"{% for x in xs %}"#, r#"{{ x }}"#, r#"x"#, r#" "#, r#"<"#, r#">"#, r#"""#, r#"'"#, r#"/"#, r#"-"#, r#"!"#, r#"&"#, r#"="#, r#"a < b"#, r#"</"#, r#"<b "#, r#" title=""#, r#" mask="url(#{{ a }})""#, r#" filter="{{ b }}""#, r#"'{{ x }}"#, r#"f("#, r#")"#, r#" onclick="f("#, r#" style="content: "#, r#"url("#, r#"<p"#, r#"<svg"#, r#"<script"#, r#" type"#, r#" /"#, r#"{% include "p" %}"#, r#"<svg><title>"#, r#"<noscript><textarea>"#, r#"<svg><foreignObject>"#, r#"<font color=x>"#, r#"<font>"#]
+    let ndoc: u64 = 108
+    // and put together with a plan: what opens a place, what may end it, and a value in a
+    // place whose reading depends on that
+    let open = [r#"<svg>"#, r#"<math>"#, r#"<svg><title>"#, r#"<svg><desc>"#, r#"<svg><foreignObject>"#, r#"<math><mi>"#, r#"<math><annotation-xml encoding="text/html">"#, r#"<math><title>"#, r#"<svg><textarea>"#, r#"<noscript>"#, r#"<select>"#, r#"<svg><g>"#, r#"<svg></svg>"#, r#"<svg/>"#, r#"<svg a=b/>"#, r#"<p>"#, r#"<div><svg></div>"#, r#"<svg><p>"#, r#"<template>"#, r#"<table>"#, r#"<title>"#, r#"<textarea>"#, r#"<noscript><textarea>"#, r#"<noscript><!--"#, r#"<noscript><title>"#, r#"<noscript><p title=""#, r#"<svg><style>"#, r#"<svg><script>"#, r#"<svg><![CDATA["#, r#"{% if on %}<svg>{% end %}"#, r#"{% for x in xs %}<svg>{% end %}"#, r#"{% include "p" %}"#, r#"<svg>{% include "p" %}"#, r#"<script type>"#, r#"<script type type="application/json">"#, r#"<script type/type="application/json">"#, r#"<script type="application/json" type>"#, r#"<script {% if on %}type {% end %}type="application/json">"#, r#"<script>"#, r#"<style>"#, r#"<xmp>"#, r#"<svg><xmp>"#, r#"<svg><desc><p></svg></p></desc>"#, r#"<select><svg>"#, r#"<svg><title><g>"#, r#"<svg><circle></g>"#]
+    let nopen: u64 = 46
+    let mid = [r#"</noscript>"#, r#"</title>"#, r#"</textarea>"#, r#"</svg>"#, r#"</g>"#, r#"</p>"#, r#"-->"#, r#"]]>"#, r#"</script>"#, r#"</style>"#, r#"</select>"#, r#"</xmp>"#, r#"</desc>"#, r#"</foreignObject>"#, r#"</math>"#, r#"</mi>"#, r#">"#, r#"">"#, r#""#, r#""#, r#""#, r#""#]
+    let nmid: u64 = 22
+    let probe = [r#"<img src=x onerror="{{ a }}">"#, r#"<a href="{{ a }}">x</a>"#, r#"<b class={{ b }}>x</b>"#, r#"<script>var v = {{ a }};</script>"#, r#"var v = {{ a }}; var o = {{ r }};"#, r#"<p style="color: {{ a }}">x</p>"#, r#"<title><img src=x onerror="{{ a }}"></title>"#, r#"<textarea><a href="{{ a }}">x</a></textarea>"#, r#"<style>p { color: {{ a }} }</style>"#, r#"{{ a }}"#, r#"<b title="{{ a }}">{{ b }}</b>"#, r#"<script src="/js/{{ a }}"></script>"#, r#"<script xlink:href="{{ a }}"></script>"#, r#"<rect fill="{{ a }}" stroke='{{ b }}'/>"#, r#"<p onclick="f({% for x in xs %}'{{ x }}{% end %})">x</p>"#, r#"<p onclick="f({% for x in xs %}'{{ x }}', {% end %}0)">x</p>"#, r#"<p style="content: {% for x in xs %}'{{ x }}'{% if loop.last %}){% else %} url({% end %}{% end %}">x</p>"#, r#"<p style="{% for x in xs %}color: {{ x }}; {% end %}">x</p>"#, r#"<title><a href="{{ a }}">x</a></title>"#, r#"<script>var o = {{ r }};</script>"#]
+    let nprobe: u64 = 20
+
     let mut seed: u64 = 20261210
     let mut parsed: usize = 0
     let mut refused: usize = 0
     let mut compared: usize = 0
     let mut render_errors: usize = 0
     let mut mismatches: usize = 0
-    for round in 0..30000 {
-        let kind = next(inout seed) % 8
+    for round in 0..60000 {
+        // the first 30000 as before 0.10.1's document reader; then documents
+        let kind = if round < 30000 { next(inout seed) % 8 } else if round < 40000 { 8 } else { 9 }
         let mut src = String.from("")
+        let mut part = String.from("")
         let len = 1 + next(inout seed) % 10
         if kind == 0 { src.push_str("<script>") }
         if kind == 1 { src.push_str("<script type=\"application/json\">") }
@@ -307,6 +656,7 @@ fn main() uses io {
         if kind == 4 { src.push_str("<p style=\"") }
         if kind == 5 { src.push_str("<p") }
         for k in 0..len {
+            if kind == 9 { continue }
             let r = next(inout seed)
             if kind <= 1 || kind == 3 {
                 src.push_str(script[(r % nscript) as usize])
@@ -314,6 +664,8 @@ fn main() uses io {
                 src.push_str(style[(r % nstyle) as usize])
             } else if kind == 5 {
                 src.push_str(tag[(r % ntag) as usize])
+            } else if kind >= 8 {
+                src.push_str(doc[(r % ndoc) as usize])
             } else {
                 src.push_str(text[(r % ntext) as usize])
             }
@@ -323,26 +675,38 @@ fn main() uses io {
         if kind == 3 { src.push_str("\">x</a>") }
         if kind == 4 { src.push_str("\">x</p>") }
         if kind == 5 { src.push_str(">x</p>") }
-        let t = match template.parse(src.copy()) {
+        if kind == 9 {
+            let opens = 1 + next(inout seed) % 3
+            for k in 0..opens { src.push_str(open[(next(inout seed) % nopen) as usize]) }
+            src.push_str(mid[(next(inout seed) % nmid) as usize])
+            src.push_str(probe[(next(inout seed) % nprobe) as usize])
+            src.push_str(mid[(next(inout seed) % nmid) as usize])
+            if next(inout seed) % 2 == 0 { src.push_str(probe[(next(inout seed) % nprobe) as usize]) }
+            // a second template, for `{% include "p" %}`
+            let o = (next(inout seed) % (nopen + 20)) as usize
+            if o < 31 { part.push_str(open[o]) }
+            if next(inout seed) % 2 == 0 { part.push_str(mid[(next(inout seed) % nmid) as usize]) }
+            part.push_str(probe[(next(inout seed) % nprobe) as usize])
+        }
+        let t = match template.compile(List[template.Source(String.from("main"), src.copy()), template.Source(String.from("p"), part.copy())]) {
             Ok(t) => t
             Err(e) => {
                 refused += 1
-                if e.line == 0 { print("an error without a place: {src}") }
+                if e.line == 0 && round < 30000 { print("an error without a place: {src}") }
                 continue
             }
         }
         parsed += 1
         for on in [true, false] {
-            let base = match t.render(data(0, on)) {
+            let base = match t.render("main", data(0, on)) {
                 Ok(s) => skeleton(s)
                 Err(_) => {
                     render_errors += 1
                     continue
                 }
             }
-            let nd: usize = 25
-            for k in 1..nd {
-                match t.render(data(k, on)) {
+            for k in 1..SETS {
+                match t.render("main", data(k, on)) {
                     Ok(s) => {
                         compared += 1
                         let sk = skeleton(s.copy())
@@ -350,6 +714,7 @@ fn main() uses io {
                             mismatches += 1
                             if mismatches <= 20 {
                                 print("MISMATCH template: {src}")
+                                if part.len() > 0 { print("MISMATCH template p: {part}") }
                                 print("MISMATCH output: {s}")
                                 print("MISMATCH structure: {sk}")
                                 print("MISMATCH expected: {base}")

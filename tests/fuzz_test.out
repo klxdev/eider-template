@@ -1,5 +1,5 @@
-498 parsed, 3502 refused
-405 rendered, 93 render errors, 0 suspicious
+501 parsed, 3499 refused
+407 rendered, 94 render errors, 0 suspicious
 64 levels: 494 bytes
 1:894: tags are nested more than 64 deep
 1:662: includes are nested more than 64 deep (a template that includes itself without end?)
