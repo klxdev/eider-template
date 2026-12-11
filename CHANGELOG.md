@@ -5,9 +5,38 @@ with (`eider` in eider.toml), the PATCH its own.
 
 ## 0.10.2
 
-Fewer refusals after `<svg>` and `<math>`. No security fix: 0.10.1 is not known to write an
-unsafe page. Every template that 0.10.1 parses is parsed and written byte for byte as
-before; templates it refused may now parse.
+Two security fixes, and fewer refusals after `<svg>` and `<math>`. A template that 0.10.1
+parses is parsed and written byte for byte as before, except the two kinds under Security,
+which are now refused; templates that 0.10.1 refused may now parse.
+
+### Security
+
+In 0.10.1 and 0.10.0 a value chosen by a user could run script in the two cases below. A
+page loaded in a browser (Chromium) showed each; none needs trusted HTML or a mistake in
+the data. Both need a template of an unusual shape. Upgrade.
+
+- **`<frameset>`.** In a page of frames a browser drops the start tags of `<title>`,
+  `<textarea>`, `<script>`, `<style>` and `<svg>`, so their text is read as tags. The
+  library read it as text: `<frameset><title><frameset onload="{{ a }}"></frameset></title></frameset>`
+  wrote `a` escaped for text into an event handler, which ran it, and
+  `<frameset><textarea><frame src="javascript:parent.{{ a }}"></textarea></frameset>` did the
+  same in a URL.
+  - Newly refused: every template with a `<frameset>` tag, with or without values (as
+    `<plaintext>` is). `<frame>` and `<noframes>` outside a `<frameset>` are accepted as
+    before.
+- **`<col>` as the first element in a `<template>`.** After it a browser drops every other
+  start tag until `</template>`, so the text of a `<title>`, `<textarea>`, `<script>` or
+  `<style>` written there is read as tags:
+  `<template><col><title></template><img src=x onerror="{{ a }}"></title>` ran `a`.
+  - Newly refused: every value after a `<col>` that is the first element in a `<template>`
+    (text, comments, `<title>`, `<script>`, `<style>`, `<link>`, `<meta>`, `<base>` may come
+    before it) when any start tag but `<col>` follows it in the `<template>`; and every value
+    after a `<col>` in or after a `<template>` that is not followed for certain (inside another
+    `<template>`, opened in a branch of an `{% if %}`, in `<noscript>`, in `<svg>` or where
+    the place is not known). A `<col>` that one branch of an `{% if %}` or a `{% for %}`
+    writes counts as written. `<template><col></template>`, a `<col>` in a `<table>` or
+    `<colgroup>` inside the `<template>`, and a `<col>` outside every `<template>` are
+    accepted as before.
 
 ### Changed
 
@@ -28,6 +57,15 @@ before; templates it refused may now parse.
   as `<b>` left open across a block; `<annotation-xml>`; an end tag in `<svg>` with an HTML
   element's name that closes nothing; an `<svg>` opened in one `{% if %}` and closed in
   another).
+- End tags with the names of SVG that have capitals (`</foreignObject>`, `</clipPath>`,
+  `</textPath>`, `</linearGradient>` and the like) are followed only where the standard
+  and Blink agree on what they close: Blink compares these names exactly, the standard
+  without case, and they differ when the innermost element is one of MathML, or the
+  element of that name is an HTML or MathML element
+  (`<svg><foreignObject><math><mi></foreignObject>`,
+  `<svg><foreignObject><foreignObject><svg></foreignObject>`). After such a tag the place
+  is not known, as in 0.10.1. (A version of this change that followed the standard alone
+  was never released.)
 - A set that is refused when it is followed this way is read once more the way 0.10.1 read
   it, and accepted when that parses: where 0.10.1 did not follow the place it read
   `<title>` as text and `<![CDATA[` as a declaration, and so parsed some templates whose
@@ -41,10 +79,13 @@ before; templates it refused may now parse.
 - `tests/pages_test.ei`: 48 ordinary pages (icons with `<title>` and `<desc>`, sprites,
   charts, `<foreignObject>` labels, MathML, `<noscript>`, `<select>`, layouts, partials),
   each with a script that takes values. All render; 0.10.1 refused five.
-- `tests/document_test.ei`: the newly followed shapes and those still refused.
+- `tests/document_test.ei`: the newly followed shapes and those still refused; `<frameset>`;
+  `<template>` and `<col>`; the end tags with capitals.
 - `tests/structure_test.ei`: its reader follows the same rules of HTML (written apart from
-  the library), and 18000 more templates: every combination of a place in `<svg>` or
-  `<math>`, HTML content, end tags and a value.
+  the library), reads every output two more times as an engine that compares the SVG
+  names with capitals exactly, drops start tags after `<template><col>`, and has 38376
+  more templates: every combination of a place in `<svg>`, `<math>` or HTML, content, end
+  tags and a value.
 
 ## 0.10.1
 

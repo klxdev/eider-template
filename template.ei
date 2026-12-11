@@ -466,6 +466,7 @@ const L_RAW: u8 = 1            // tags inside an element that is text in HTML an
 const L_NOSCRIPT: u8 = 2       // `</noscript>` where it is not an end tag without scripting
 const L_CDATA: u8 = 3          // `<![CDATA[` where it may be a CDATA section
 const L_BRANCH: u8 = 4         // paths that differ in one of these
+const L_TEMPLATE: u8 = 5       // <col> in a <template>: start tags are dropped until its end
 
 /// What the parser knows about the document around the place: things a browser's tree builder
 /// decides, which change how the same bytes are read.
@@ -497,9 +498,12 @@ const L_BRANCH: u8 = 4         // paths that differ in one of these
 /// and `<![CDATA[` as a declaration, and so accepted some templates whose text there is
 /// not markup that parses. `ofs` and `ou` are what it kept: the names of the open elements
 /// of <svg> and <math>, and whether it had given up.
-type Env = { fs: List[u8], unk: bool, sel: u8, ns: bool, nsm: u8, nst: bool, sh: u8, slash: u8, lost: u8, fnt: u8, odd: List[u8], old: bool, ofs: List[u8], ou: bool }
+/// `tpl`: a <template> is open (1: with no element in it yet that decides how its content is
+/// read; 2: with one; 4: with a <col> first; 5: 4 on one path through an {% if %} or
+/// {% for %}, another of these on the other; 3: one or more may be open, not followed).
+type Env = { fs: List[u8], unk: bool, sel: u8, ns: bool, nsm: u8, nst: bool, sh: u8, slash: u8, lost: u8, fnt: u8, odd: List[u8], old: bool, ofs: List[u8], ou: bool, tpl: u8 }
 
-fn env0() -> Env { Env(List.new(), false, 0, false, 0, false, 0, 0, 0, 0, List.new(), false, List.new(), false) }
+fn env0() -> Env { Env(List.new(), false, 0, false, 0, false, 0, 0, 0, 0, List.new(), false, List.new(), false, 0) }
 
 /// Where 0.10.1 took the place to be: 0 in HTML, 1 in <svg> or <math>, 2 not known.
 fn old_zone(e: Env) -> u8 { if e.ou { 2 } else if e.ofs.len() > 0 { 1 } else { 0 } }
@@ -545,6 +549,16 @@ fn merge_env(a: Env, b: Env) -> Env {
     if a.slash != b.slash { out.slash = 2 }
     if a.lost != 0 || b.lost != 0 { out.lost = if a.lost != 0 { a.lost } else { b.lost } }
     if a.old && (a.ofs != b.ofs || a.ou != b.ou || out.unk) { set_unknown(inout out) }
+    if a.tpl != b.tpl {
+        // 5: on one path a <col> came first in a <template>
+        let col = a.tpl == 4 || a.tpl == 5 || b.tpl == 4 || b.tpl == 5
+        if col && a.tpl != 3 && b.tpl != 3 {
+            out.tpl = 5
+        } else {
+            if col { out.lost = L_TEMPLATE }
+            out.tpl = 3
+        }
+    }
     if a.fnt != b.fnt { out.fnt = 2 }
     if a.odd != b.odd {
         out.odd = List.new()
@@ -1603,19 +1617,41 @@ fn foreign_end(inout e: Els, tag: List[u8], inout bad: bool, inout stray: bool) 
         if e.k.len() > 0 { html_end(inout e, tag, inout bad, inout stray) }
         return
     }
+    // The standard compares names without case. One engine (Blink) writes the names of
+    // SVG that have capitals (`foreignObject`, `clipPath`) that way in the end tag when
+    // the innermost element is one of SVG, and then compares exactly: for such a name the
+    // two agree only on an element of the same kind as the innermost one. Where they do
+    // not, the place is not known.
+    let mixed = svg_mixed_case(tag)
+    let top_svg = e.k[e.k.len() - 1] == K_SVG
     let mut i = e.k.len()
     while i > 0 {
         i -= 1
         if e.k[i] == K_HTML {
+            if mixed && top_svg {
+                bad = true
+                return
+            }
             html_end(inout e, tag, inout bad, inout stray)
             return
         }
         if e.n[i] == tag {
+            if mixed && (e.k[i] == K_SVG) != top_svg {
+                bad = true
+                return
+            }
             els_pop_to(inout e, i, inout bad)
             return
         }
     }
+    if mixed && top_svg { bad = true }
     stray = true
+}
+
+/// The element names of SVG that are written with capitals (in lower case here): a parser
+/// adjusts `<foreignobject>` to `foreignObject` in <svg>, and only there.
+fn svg_mixed_case(t: List[u8]) -> bool {
+    one_of(t, List["altglyph", "altglyphdef", "altglyphitem", "animatecolor", "animatemotion", "animatetransform", "clippath", "feblend", "fecolormatrix", "fecomponenttransfer", "fecomposite", "feconvolvematrix", "fediffuselighting", "fedisplacementmap", "fedistantlight", "fedropshadow", "feflood", "fefunca", "fefuncb", "fefuncg", "fefuncr", "fegaussianblur", "feimage", "femerge", "femergenode", "femorphology", "feoffset", "fepointlight", "fespecularlighting", "fespotlight", "fetile", "feturbulence", "foreignobject", "glyphref", "lineargradient", "radialgradient", "textpath"])
 }
 
 fn odd_add(inout env: Env, tag: List[u8]) {
@@ -1808,6 +1844,28 @@ fn tag_end(inout st: State) -> Option[str] {
     env.slash = 0
     let fnt = env.fnt
     env.fnt = 0
+    // <template>: its first element decides how the rest of it is read, and when that is a
+    // <col> every other start tag is dropped until </template>. `tpl` follows one
+    // <template> (1: nothing in it yet but text, comments and the elements of <head>; 2:
+    // something else came first; 4: a <col> came first, and only <col>s since; 5: 4 on
+    // one path through the template, 0, 1 or 2 on another); what is not followed for
+    // certain is 3. No value follows a <col> in 3, or another start tag in 4 or 5.
+    let sure = !env.unk && env.fs.len() == 0 && !env.ns
+    if closing {
+        if is(tag, "template") && sure && env.tpl != 3 { env.tpl = if env.tpl == 5 { 3 } else { 0 } }
+    } else if env.tpl == 4 || env.tpl == 5 {
+        if !is(tag, "col") {
+            env.lost = L_TEMPLATE
+            env.tpl = 3
+        }
+    } else if is(tag, "template") {
+        env.tpl = if sure && env.tpl == 0 { 1 } else { 3 }
+    } else if is(tag, "col") {
+        if env.tpl == 3 || (env.tpl == 1 && !sure) { env.lost = L_TEMPLATE }
+        if env.tpl == 1 && sure { env.tpl = 4 }
+    } else if env.tpl == 1 && sure && !one_of(tag, List["base", "basefont", "bgsound", "link", "meta", "noframes", "script", "style", "title"]) {
+        env.tpl = 2
+    }
     let mut v = V_HTML
     if env.old {
         // as 0.10.1: the tag is read by where the place was before it, and the place is
@@ -1832,6 +1890,7 @@ fn tag_end(inout st: State) -> Option[str] {
     st = text_in(env)
     if closing { return None }
     if is(tag, "plaintext") { return Some("<plaintext> turns the rest of the page into text: it cannot be used in a template") }
+    if is(tag, "frameset") { return Some("<frameset> cannot be used in a template: in a page of frames a browser drops <title>, <textarea>, <script> and <style> tags and reads their text as tags") }
     let code = is(tag, "script") || is(tag, "style")
     if v == V_FOREIGN {
         // in <svg> and <math> the content of these elements is markup; it is followed as text
@@ -2229,6 +2288,7 @@ fn feed(inout st: State, c: u8) -> Option[str] {
 fn lost_why(l: u8) -> str {
     if l == L_NOSCRIPT { return "no value can follow a <noscript> whose `</noscript>` is inside a tag, an attribute value, a comment, a <script>, a <style>, a <title> or a <textarea>: a browser that runs scripts ends the element there, one that does not ends it later, and they read what follows differently" }
     if l == L_CDATA { return "no value can follow `<![CDATA[` in a place that may be in <svg> or <math> (see the README: what is followed in <svg>), or in a <title>, <style> or other raw text element in <select>: in <svg> and <math> it starts a CDATA section, which ends at `]]>`, and in HTML a declaration, which ends at `>`" }
+    if l == L_TEMPLATE { return "no value can follow a <col> and another tag inside a <template> (or a <col> in a <template> that is not followed): when a <col> is the first element in a <template>, a browser drops every other start tag until </template>, so that the text of a <title>, <textarea>, <script> or <style> there is read as tags" }
     if l == L_BRANCH { return "no value can follow a {{% if %}} or {{% for %}} that leaves the content of an element that may be text or markup (in <svg>, <math>, <select> or <noscript>) at different points" }
     "no value can follow a <title>, <textarea>, <script>, <style> or other raw text element that has a tag in its content (`<` and a letter, `/`, `!` or `?`) and is in <svg> or <math>, or in a place that may be (see the README: what is followed in <svg>), or in <select>: there a browser reads that content as tags, elsewhere as text"
 }

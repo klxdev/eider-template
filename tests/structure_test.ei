@@ -1,7 +1,7 @@
 // The structure of a page must not depend on the data. 60000 templates are put together by a
 // fixed pseudo-random sequence, and 50160 more are every combination of an element whose
 // content is read in another way, something before the next tag, a declaration or a
-// <noscript> that ends in an odd place, a value and an end, and 18000 every combination of
+// <noscript> that ends in an odd place, a value and an end, and 38376 every combination of
 // a place in <svg> or <math>, HTML elements and end tags there, more end tags and a value.
 // Of the random ones: 30000 from fragments of script, CSS, tags and comments, 10000
 // from those and fragments of documents (<svg>, <math>, <noscript>, <select>, CDATA, raw
@@ -21,8 +21,10 @@
 // a block, list items, headings, formatting elements), the tags that close <svg> and <math>,
 // <select>, and
 // <script> whose first `type` attribute, with or without a value, says whether it is a
-// script. It reads every output four times (scripting on or off for <noscript>, <select>
-// dropping tags or not) and all four structures must be equal. In the structure are: tags
+// script. It reads every output six times (scripting on or off for <noscript>, <select>
+// dropping tags or not, and as a parser that compares `</foreignObject>` and the other
+// names of SVG with capitals exactly) and all six structures must be equal. A <template>
+// whose first element is a <col> drops the start tags after it. In the structure are: tags
 // and attribute names; for a URL attribute whether it is a script URL; for a paint attribute
 // (fill, stroke, ...) the names of the functions in it; in scripts all code with the content
 // of strings and comments left out, and whether an object has the key `__proto__`; in CSS
@@ -222,6 +224,7 @@ fn in_old_select(stack: List[El]) -> bool {
     false
 }
 
+const MIXED_CASE: str = "altglyph altglyphdef altglyphitem animatecolor animatemotion animatetransform clippath feblend fecolormatrix fecomponenttransfer fecomposite feconvolvematrix fediffuselighting fedisplacementmap fedistantlight fedropshadow feflood fefunca fefuncb fefuncg fefuncr fegaussianblur feimage femerge femergenode femorphology feoffset fepointlight fespecularlighting fespotlight fetile feturbulence foreignobject glyphref lineargradient radialgradient textpath"
 const P_CLOSERS: str = "address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer header hgroup main menu nav ol p search section summary ul pre listing hr xmp"
 const FORMATTING: str = "a b big code em font i nobr s small strike strong tt u"
 
@@ -333,7 +336,12 @@ fn paint_skel(v: List[u8], inout out: List[u8]) {
     }
 }
 
-fn read_page(page: String, scripting: bool, old_select: bool) -> String {
+fn read_page(page: String, scripting: bool, old_select: bool, exact: bool) -> String {
+    // a <template> with nothing in it yet that decides how its content is read (its place
+    // in the stack plus one), and one whose first element was a <col>: there every start
+    // tag but <col> and <template> is dropped until its end tag
+    let mut fresh: usize = 0
+    let mut dropping: usize = 0
     let s = page.bytes()
     let n = s.len()
     let mut out: List[u8] = List.new()
@@ -476,10 +484,16 @@ fn read_page(page: String, scripting: bool, old_select: bool) -> String {
                     while stack.len() > 0 && stack[stack.len() - 1].ns != 0 && stack[stack.len() - 1].ip == 0 { let gone = stack.pop() }
                     html_rules = true
                 } else {
+                    // (`exact`: a parser that writes `foreignObject`, `clipPath` and the like
+                    // with their capitals in the end tag when the innermost element is one of
+                    // SVG, and compares exactly: such a name then fits only an element of
+                    // SVG, and without the capitals only another one)
+                    let odd = exact && any_of(name, MIXED_CASE)
+                    let top_svg = stack[top - 1].ns == 1
                     let mut k = top - 1
                     let mut going = true
                     while going {
-                        if stack[k].name == name {
+                        if stack[k].name == name && !(odd && (stack[k].ns == 1) != top_svg) {
                             pop_to(inout stack, k)
                             going = false
                         } else if k == 0 {
@@ -487,11 +501,21 @@ fn read_page(page: String, scripting: bool, old_select: bool) -> String {
                         } else {
                             k -= 1
                             if stack[k].ns == 0 {
-                                html_rules = true
+                                html_rules = !(odd && top_svg)
                                 going = false
                             }
                         }
                     }
+                }
+            }
+            if dropping != 0 && stack.len() == dropping && !is(name, "template") { html_rules = false }
+            if html_rules && is(name, "template") {
+                match find_html(stack, name) {
+                    Some(k) => {
+                        if dropping > k { dropping = 0 }
+                        if fresh > k { fresh = 0 }
+                    }
+                    None => {}
                 }
             }
             if html_rules {
@@ -563,6 +587,15 @@ fn read_page(page: String, scripting: bool, old_select: bool) -> String {
                 continue
             }
         }
+        if dropping != 0 && stack.len() == dropping && !is(name, "template") { continue }
+        if fresh != 0 && stack.len() == fresh {
+            if is(name, "col") {
+                dropping = fresh
+                fresh = 0
+                continue
+            }
+            if !any_of(name, "base basefont bgsound link meta noframes script style template title") { fresh = 0 }
+        }
         // the start tags of HTML that close other elements first
         if any_of(name, P_CLOSERS) || heading(name) { close_p(inout stack) }
         if heading(name) && stack.len() > 0 && stack[stack.len() - 1].ns == 0 && heading(stack[stack.len() - 1].name) { let gone = stack.pop() }
@@ -621,6 +654,7 @@ fn read_page(page: String, scripting: bool, old_select: bool) -> String {
             continue
         }
         if !any_of(name, VOID) { stack.push(El(name.copy(), 0, 0)) }
+        if is(name, "template") && dropping == 0 { fresh = stack.len() }
     }
     match String.from_bytes(out) {
         Ok(t) => t
@@ -628,14 +662,16 @@ fn read_page(page: String, scripting: bool, old_select: bool) -> String {
     }
 }
 
-/// The four readings of a page, one after the other.
+/// The six readings of a page, one after the other.
 fn skeleton(page: String) -> String {
     let mut out = String.from("")
     for scripting in [true, false] {
         for old_select in [true, false] {
-            out.append(read_page(page.copy(), scripting, old_select))
+            out.append(read_page(page.copy(), scripting, old_select, false))
             out.push_str("\n")
         }
+        out.append(read_page(page.copy(), scripting, false, true))
+        out.push_str("\n")
     }
     out
 }
@@ -711,8 +747,8 @@ fn main() uses io {
     // the document around the values: <svg> and <math> with the elements that return to HTML
     // and those that end the foreign content, <noscript>, <select>, raw text elements, CDATA
     // sections, `type` attributes, attributes that load, and a second template (`p`)
-    let doc = [r#"<svg>"#, r#"</svg>"#, r#"<svg/>"#, r#"<math>"#, r#"</math>"#, r#"<title>"#, r#"</title>"#, r#"<textarea>"#, r#"</textarea>"#, r#"<desc>"#, r#"</desc>"#, r#"<foreignObject>"#, r#"</foreignObject>"#, r#"<g>"#, r#"</g>"#, r#"<p>"#, r#"</p>"#, r#"<div>"#, r#"</div>"#, r#"<b>"#, r#"</b>"#, r#"<noscript>"#, r#"</noscript>"#, r#"<select>"#, r#"</select>"#, r#"<option>"#, r#"<template>"#, r#"</template>"#, r#"<script>"#, r#"</script>"#, r#"<style>"#, r#"</style>"#, r#"<xmp>"#, r#"</xmp>"#, r#"<iframe>"#, r#"</iframe>"#, r#"<mi>"#, r#"</mi>"#, r#"<mtext>"#, r#"<annotation-xml encoding="text/html">"#, r#"<!--"#, r#"-->"#, r#"<![CDATA["#, r#"]]>"#, r#"<br>"#, r#"<img src=x>"#, r#"<path d="M0 0"/>"#, r#"<rect fill="{{ a }}"/>"#, r#"<circle stroke='{{ b }}' r=5>"#, r#"<use xlink:href="{{ a }}"/>"#, r#"<a href="{{ a }}">"#, r#"</a>"#, r#"<script xlink:href="{{ a }}">"#, r#"<script src="/js/{{ a }}">"#, r#"<script type>"#, r#"<script type type="application/json">"#, r#"<script type="application/json">"#, r#"<script type="text/plain">"#, r#"<b title="{{ a }}">"#, r#"<b class={{ b }}>"#, r#"<img src=x onerror="{{ a }}">"#, r#"<p style="color: {{ a }}">"#, r#"{{ a }}"#, r#"{{ b }}"#, r#"{{ n }}"#, r#"var v = {{ a }};"#, r#"var o = {{ r }};"#, r#"var s = "{{ b }}";"#, r#"p { color: {{ a }} }"#, r#"{% if on %}"#, r#"{% else %}"#, r#"{% end %}"#, r#"{% for x in xs %}"#, r#"{{ x }}"#, r#"x"#, r#" "#, r#"<"#, r#">"#, r#"""#, r#"'"#, r#"/"#, r#"-"#, r#"!"#, r#"&"#, r#"="#, r#"a < b"#, r#"</"#, r#"<b "#, r#" title=""#, r#" mask="url(#{{ a }})""#, r#" filter="{{ b }}""#, r#"'{{ x }}"#, r#"f("#, r#")"#, r#" onclick="f("#, r#" style="content: "#, r#"url("#, r#"<p"#, r#"<svg"#, r#"<script"#, r#" type"#, r#" /"#, r#"{% include "p" %}"#, r#"<svg><title>"#, r#"<noscript><textarea>"#, r#"<svg><foreignObject>"#, r#"<font color=x>"#, r#"<font>"#]
-    let ndoc: u64 = 108
+    let doc = [r#"<svg>"#, r#"</svg>"#, r#"<svg/>"#, r#"<math>"#, r#"</math>"#, r#"<title>"#, r#"</title>"#, r#"<textarea>"#, r#"</textarea>"#, r#"<desc>"#, r#"</desc>"#, r#"<foreignObject>"#, r#"</foreignObject>"#, r#"<g>"#, r#"</g>"#, r#"<p>"#, r#"</p>"#, r#"<div>"#, r#"</div>"#, r#"<b>"#, r#"</b>"#, r#"<noscript>"#, r#"</noscript>"#, r#"<select>"#, r#"</select>"#, r#"<option>"#, r#"<template>"#, r#"</template>"#, r#"<script>"#, r#"</script>"#, r#"<style>"#, r#"</style>"#, r#"<xmp>"#, r#"</xmp>"#, r#"<iframe>"#, r#"</iframe>"#, r#"<mi>"#, r#"</mi>"#, r#"<mtext>"#, r#"<annotation-xml encoding="text/html">"#, r#"<!--"#, r#"-->"#, r#"<![CDATA["#, r#"]]>"#, r#"<br>"#, r#"<img src=x>"#, r#"<path d="M0 0"/>"#, r#"<rect fill="{{ a }}"/>"#, r#"<circle stroke='{{ b }}' r=5>"#, r#"<use xlink:href="{{ a }}"/>"#, r#"<a href="{{ a }}">"#, r#"</a>"#, r#"<script xlink:href="{{ a }}">"#, r#"<script src="/js/{{ a }}">"#, r#"<script type>"#, r#"<script type type="application/json">"#, r#"<script type="application/json">"#, r#"<script type="text/plain">"#, r#"<b title="{{ a }}">"#, r#"<b class={{ b }}>"#, r#"<img src=x onerror="{{ a }}">"#, r#"<p style="color: {{ a }}">"#, r#"{{ a }}"#, r#"{{ b }}"#, r#"{{ n }}"#, r#"var v = {{ a }};"#, r#"var o = {{ r }};"#, r#"var s = "{{ b }}";"#, r#"p { color: {{ a }} }"#, r#"{% if on %}"#, r#"{% else %}"#, r#"{% end %}"#, r#"{% for x in xs %}"#, r#"{{ x }}"#, r#"x"#, r#" "#, r#"<"#, r#">"#, r#"""#, r#"'"#, r#"/"#, r#"-"#, r#"!"#, r#"&"#, r#"="#, r#"a < b"#, r#"</"#, r#"<b "#, r#" title=""#, r#" mask="url(#{{ a }})""#, r#" filter="{{ b }}""#, r#"'{{ x }}"#, r#"f("#, r#")"#, r#" onclick="f("#, r#" style="content: "#, r#"url("#, r#"<p"#, r#"<svg"#, r#"<script"#, r#" type"#, r#" /"#, r#"{% include "p" %}"#, r#"<svg><title>"#, r#"<noscript><textarea>"#, r#"<svg><foreignObject>"#, r#"<font color=x>"#, r#"<font>"#, r#"<template>"#, r#"<col>"#, r#"</template>"#, r#"<frameset>"#, r#"<math><mi>"#, r#"</clipPath>"#, r#"<clipPath>"#, r#"</foreignObject>"#]
+    let ndoc: u64 = 116
     // and put together with a plan: what opens a place, what may end it, and a value in a
     // place whose reading depends on that
     let open = [r#"<svg>"#, r#"<math>"#, r#"<svg><title>"#, r#"<svg><desc>"#, r#"<svg><foreignObject>"#, r#"<math><mi>"#, r#"<math><annotation-xml encoding="text/html">"#, r#"<math><title>"#, r#"<svg><textarea>"#, r#"<noscript>"#, r#"<select>"#, r#"<svg><g>"#, r#"<svg></svg>"#, r#"<svg/>"#, r#"<svg a=b/>"#, r#"<p>"#, r#"<div><svg></div>"#, r#"<svg><p>"#, r#"<template>"#, r#"<table>"#, r#"<title>"#, r#"<textarea>"#, r#"<noscript><textarea>"#, r#"<noscript><!--"#, r#"<noscript><title>"#, r#"<noscript><p title=""#, r#"<svg><style>"#, r#"<svg><script>"#, r#"<svg><![CDATA["#, r#"{% if on %}<svg>{% end %}"#, r#"{% for x in xs %}<svg>{% end %}"#, r#"{% include "p" %}"#, r#"<svg>{% include "p" %}"#, r#"<script type>"#, r#"<script type type="application/json">"#, r#"<script type/type="application/json">"#, r#"<script type="application/json" type>"#, r#"<script {% if on %}type {% end %}type="application/json">"#, r#"<script>"#, r#"<style>"#, r#"<xmp>"#, r#"<svg><xmp>"#, r#"<svg><desc><p></svg></p></desc>"#, r#"<select><svg>"#, r#"<svg><title><g>"#, r#"<svg><circle></g>"#]
@@ -739,12 +775,12 @@ fn main() uses io {
     // and what 0.10.2 follows: HTML elements in the elements of <svg> and <math> whose content
     // is HTML, tags that end an <svg>, end tags that close nothing: every combination of a
     // context, such content, end tags and a value
-    let ctx2 = [r#"<svg><foreignObject>"#, r#"<svg><desc>"#, r#"<svg><title>"#, r#"<math><mtext>"#, r#"<math><mi>"#, r#"<svg>"#, r#"<svg><g>"#, r#"<math>"#, r#"<svg><foreignObject><div>"#, r#"<math><annotation-xml encoding="text/html">"#]
-    let inner = [r#""#, r#"<div>x</div>"#, r#"<p>a<p>b"#, r#"<div>"#, r#"<b>x</b>"#, r#"<b>"#, r#"<p><b>x<p>"#, r#"<ul><li>a<li>b</ul>"#, r#"<br>"#, r#"</p>"#, r#"<font>"#, r#"<font color=red>"#, r#"</g>"#, r#"</path>"#, r#"<svg><g></svg>"#, r#"<a href=x>y</a>"#, r#"<table><tr><td>"#, r#"<select>"#, r#"<span>"#, r#"</span>"#, r#"<h1>a<h2>b"#, r#"<img src=x>"#, r#"<a><a>"#, r#"<nobr><nobr>"#, r#"<dl><dt>a<dd>b</dl>"#, r#"<i><p></i>"#, r#"<svg><title><b></b></title></svg>"#, r#"<noscript>"#, r#"<script>1</script>"#, r#"<textarea></textarea>"#]
-    let close = [r#""#, r#"</foreignObject></svg>"#, r#"</desc></svg>"#, r#"</title></svg>"#, r#"</mtext></math>"#, r#"</svg>"#, r#"</div></foreignObject></svg>"#, r#"</g></svg>"#, r#"</math>"#, r#"</mi></math>"#]
-    let nctx2: usize = 10
-    let ninner: usize = 30
-    let nclose: usize = 10
+    let ctx2 = [r#""#, r#"<table>"#, r#"<svg><foreignObject>"#, r#"<svg><desc>"#, r#"<svg><title>"#, r#"<math><mtext>"#, r#"<math><mi>"#, r#"<svg>"#, r#"<svg><g>"#, r#"<math>"#, r#"<svg><foreignObject><div>"#, r#"<math><annotation-xml encoding="text/html">"#]
+    let inner = [r#""#, r#"<div>x</div>"#, r#"<p>a<p>b"#, r#"<div>"#, r#"<b>x</b>"#, r#"<b>"#, r#"<p><b>x<p>"#, r#"<ul><li>a<li>b</ul>"#, r#"<br>"#, r#"</p>"#, r#"<font>"#, r#"<font color=red>"#, r#"</g>"#, r#"</path>"#, r#"<svg><g></svg>"#, r#"<a href=x>y</a>"#, r#"<table><tr><td>"#, r#"<select>"#, r#"<span>"#, r#"</span>"#, r#"<h1>a<h2>b"#, r#"<img src=x>"#, r#"<a><a>"#, r#"<nobr><nobr>"#, r#"<dl><dt>a<dd>b</dl>"#, r#"<i><p></i>"#, r#"<svg><title><b></b></title></svg>"#, r#"<noscript>"#, r#"<script>1</script>"#, r#"<textarea></textarea>"#, r#"<math><mi>"#, r#"<clippath><svg>"#, r#"<foreignObject><svg>"#, r#"<math><mrow><svg>"#, r#"<template><col>"#, r#"<template><title>x</title><col>"#, r#"<template><col><title>"#, r#"<template>{% if on %}<col>{% end %}<title>"#, r#"{% if on %}<template><col>{% end %}<title>"#, r#"<template>{% if on %}<col>{% else %}<p>{% end %}<title>"#, r#"<template>{% if on %}<col>{% end %}"#]
+    let close = [r#""#, r#"</foreignObject></svg>"#, r#"</desc></svg>"#, r#"</title></svg>"#, r#"</mtext></math>"#, r#"</svg>"#, r#"</div></foreignObject></svg>"#, r#"</g></svg>"#, r#"</math>"#, r#"</mi></math>"#, r#"</clipPath></svg>"#, r#"</template>"#, r#"</template><img src=x onerror="{{ a }}"></title>"#]
+    let nctx2: usize = 12
+    let ninner: usize = 41
+    let nclose: usize = 13
     let iprobes: List[usize] = List[0, 3, 6, 7, 8, 9]
     let nplan2 = nctx2 * ninner * nclose * 6
 
